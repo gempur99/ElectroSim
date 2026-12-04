@@ -1,0 +1,6 @@
+{
+  "name": "ElektroSim",
+  "description": "Interactive electromechanical and electropneumatic circuit simulator with free-form wiring, coupled real-time solver, and diagnostic fault detection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,4 +1,10 @@
-import type { ComponentDef, ComponentInstance, ComponentRuntimeState } from '../../model/types';
+import type {
+  ComponentDef,
+  ComponentInstance,
+  ComponentRuntimeState,
+  ValveControlMethod,
+} from '../../model/types';
+import { resolveValveControls } from '../../model/valveControls';
 
 interface SymbolProps {
   def: ComponentDef;
@@ -59,6 +65,171 @@ function renderIsoPlug(
       <line x1={x - 3.5} y1={yEnd} x2={x + 3.5} y2={yEnd} stroke={color} strokeWidth={strokeWidth} />
     </g>
   );
+}
+
+function renderIsoValveOperator(opts: {
+  side: 'left' | 'right';
+  method: ValveControlMethod;
+  xEdge: number;
+  active: boolean;
+  label?: string;
+  bodyStroke: string;
+  centeringSpring?: boolean;
+}) {
+  const { side, method, xEdge, active, label, bodyStroke, centeringSpring } = opts;
+  if (method === 'none') return null;
+
+  const dir = side === 'left' ? -1 : 1;
+  const springSpan = centeringSpring && method !== 'spring' ? 7 : 0;
+  const opEdge = xEdge + dir * springSpan;
+  const opW = springSpan > 0 ? 15 : 18;
+  const opEnd = opEdge + dir * opW;
+  const rectX = Math.min(opEdge, opEnd);
+  const centerX = (opEdge + opEnd) / 2;
+  const activeStroke = active ? '#d97706' : bodyStroke;
+  const activePneuStroke = active ? '#0284c7' : bodyStroke;
+
+  const springEl =
+    centeringSpring && method !== 'spring' ? (
+      <path
+        d={`M ${xEdge} 30 L ${xEdge + dir * 1.75} 25 L ${xEdge + dir * 3.5} 35 L ${xEdge + dir * 5.25} 25 L ${xEdge + dir * 7} 30`}
+        fill="none"
+        stroke={bodyStroke}
+        strokeWidth={1.3}
+        strokeLinejoin="round"
+      />
+    ) : null;
+
+  switch (method) {
+    case 'spring': {
+      const s0 = xEdge;
+      const s6 = xEdge + dir * 18;
+      return (
+        <path
+          d={`M ${s0} 30 L ${s0 + dir * 3} 23 L ${s0 + dir * 6} 37 L ${s0 + dir * 9} 23 L ${s0 + dir * 12} 37 L ${s0 + dir * 15} 23 L ${s6} 30`}
+          fill="none"
+          stroke={bodyStroke}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+        />
+      );
+    }
+
+    case 'solenoid':
+      return (
+        <g>
+          {springEl}
+          <rect
+            x={rectX}
+            y={23}
+            width={opW}
+            height={14}
+            fill={active ? '#fde68a' : '#ffffff'}
+            stroke={activeStroke}
+            strokeWidth={1.5}
+          />
+          <line x1={rectX} y1={37} x2={rectX + opW} y2={23} stroke={activeStroke} strokeWidth={1.4} />
+          {label && (
+            <text
+              x={centerX}
+              y={19}
+              textAnchor="middle"
+              fontSize={7.5}
+              fontWeight={700}
+              fill="#0f172a"
+              fontFamily="var(--font-mono)"
+            >
+              {label}
+            </text>
+          )}
+        </g>
+      );
+
+    case 'pneumatic_pilot': {
+      const triPts =
+        side === 'left'
+          ? `${opEdge - 5},30 ${opEdge - 11},26 ${opEdge - 11},34`
+          : `${opEdge + 5},30 ${opEdge + 11},26 ${opEdge + 11},34`;
+      return (
+        <g>
+          {springEl}
+          <rect
+            x={rectX}
+            y={23}
+            width={opW}
+            height={14}
+            fill={active ? '#e0f2fe' : '#ffffff'}
+            stroke={activePneuStroke}
+            strokeWidth={1.5}
+          />
+          <polygon points={triPts} fill="none" stroke={activePneuStroke} strokeWidth={1.3} />
+          <text
+            x={centerX}
+            y={19}
+            textAnchor="middle"
+            fontSize={7}
+            fontWeight={600}
+            fill="#0369a1"
+            fontFamily="var(--font-mono)"
+          >
+            {side === 'left' ? '14' : '12'}
+          </text>
+        </g>
+      );
+    }
+
+    case 'manual_button':
+    case 'manual_detent': {
+      const capEdge = opEdge + dir * (opW - 2);
+      const capCurl = opEdge + dir * (opW - 7);
+      const notchMid = opEdge + dir * (opW * 0.48);
+      const notchA = opEdge + dir * (opW * 0.36);
+      const notchB = opEdge + dir * (opW * 0.6);
+      return (
+        <g>
+          {springEl}
+          <path
+            d={`M ${capCurl} 22 L ${capEdge} 22 L ${capEdge} 38 L ${capCurl} 38`}
+            fill="none"
+            stroke={activePneuStroke}
+            strokeWidth={1.7}
+          />
+          <line x1={opEdge} y1={27} x2={capEdge} y2={27} stroke={activePneuStroke} strokeWidth={1.6} />
+          <line x1={opEdge} y1={33} x2={capEdge} y2={33} stroke={activePneuStroke} strokeWidth={1.6} />
+          {method === 'manual_detent' && (
+            <path
+              d={`M ${notchA} 33 L ${notchMid} 36.5 L ${notchB} 33`}
+              fill="none"
+              stroke={activePneuStroke}
+              strokeWidth={1.3}
+            />
+          )}
+        </g>
+      );
+    }
+
+    case 'roller_lever': {
+      const tipX = opEdge + dir * (opW - 4);
+      const tipY = 20;
+      const pivotX = opEdge + dir * 2;
+      return (
+        <g>
+          {springEl}
+          <line x1={opEdge} y1={34} x2={pivotX} y2={34} stroke={activePneuStroke} strokeWidth={1.5} />
+          <line x1={pivotX} y1={34} x2={tipX} y2={tipY} stroke={activePneuStroke} strokeWidth={1.7} />
+          <line x1={opEdge} y1={27} x2={opEdge + dir * 7} y2={27} stroke={activePneuStroke} strokeWidth={1.4} />
+          <circle
+            cx={tipX}
+            cy={tipY}
+            r={3.5}
+            fill={active ? '#bae6fd' : '#ffffff'}
+            stroke={activePneuStroke}
+            strokeWidth={1.4}
+          />
+        </g>
+      );
+    }
+  }
 }
 
 export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
@@ -756,52 +927,27 @@ export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
         );
       }
 
+      case 'valve_32':
       case 'valve_32_manual':
       case 'valve_32_solenoid': {
         const spool = runtime?.spoolPosition ?? 0;
         const isActuated = spool === 1;
-        const isManual = instance.type === 'valve_32_manual';
+        const { left, right } = resolveValveControls(instance, def);
         const sol14 = String(instance.params.solenoid14 ?? 'Y1');
-        const momentary = Boolean(instance.params.momentary);
+        const sol12 = String(instance.params.solenoid12 ?? 'Y2');
         const bodyStroke = faulted ? '#dc2626' : '#0f172a';
         const leftColor = isActuated ? '#0284c7' : '#64748b';
         const rightColor = !isActuated ? '#0284c7' : '#64748b';
         return (
           <g>
-            {/* Left operator: ISO pushbutton or ISO solenoid */}
-            {isManual ? (
-              <g>
-                <path d="M 9 22 L 4 22 L 4 38 L 9 38" fill="none" stroke={bodyStroke} strokeWidth={1.7} />
-                <line x1={4} y1={27} x2={20} y2={27} stroke={bodyStroke} strokeWidth={1.6} />
-                <line x1={4} y1={33} x2={20} y2={33} stroke={bodyStroke} strokeWidth={1.6} />
-                {!momentary && (
-                  <path d="M 10 33 L 12 36 L 14 33" fill="none" stroke={bodyStroke} strokeWidth={1.3} />
-                )}
-              </g>
-            ) : (
-              <g>
-                <rect
-                  x={2}
-                  y={23}
-                  width={18}
-                  height={14}
-                  fill={isActuated ? '#fde68a' : '#ffffff'}
-                  stroke={isActuated ? '#d97706' : bodyStroke}
-                  strokeWidth={1.6}
-                />
-                <line
-                  x1={2}
-                  y1={37}
-                  x2={20}
-                  y2={23}
-                  stroke={isActuated ? '#d97706' : bodyStroke}
-                  strokeWidth={1.5}
-                />
-                <text x={11} y={19} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#0f172a" fontFamily="var(--font-mono)">
-                  {sol14}
-                </text>
-              </g>
-            )}
+            {renderIsoValveOperator({
+              side: 'left',
+              method: left,
+              xEdge: 20,
+              active: isActuated,
+              label: sol14,
+              bodyStroke,
+            })}
             {/* 2 ISO chamber squares: left [20..60], right [60..100] */}
             <rect x={20} y={12} width={40} height={36} fill={isActuated ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
             <rect x={60} y={12} width={40} height={36} fill={!isActuated ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
@@ -811,23 +957,22 @@ export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
             {/* Right chamber (normal): 2 -> 3, 1 plugged */}
             {renderIsoPlug('32_r_1', 70, 48, 'up', rightColor, !isActuated ? 1.8 : 1.4)}
             {renderIsoArrow('32_r_23', 70, 12, 90, 48, rightColor, !isActuated ? 1.8 : 1.4)}
-            {/* Right ISO return spring */}
-            <path
-              d="M 100 30 L 103 23 L 106 37 L 109 23 L 112 37 L 115 23 L 118 30"
-              fill="none"
-              stroke={bodyStroke}
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-            />
+            {renderIsoValveOperator({
+              side: 'right',
+              method: right,
+              xEdge: 100,
+              active: !isActuated,
+              label: sol12,
+              bodyStroke,
+            })}
           </g>
         );
       }
 
-      case 'valve_52_single':
-      case 'valve_52_double': {
+      case 'valve_42': {
         const spool = runtime?.spoolPosition ?? 0;
         const isActuated = spool === 1;
-        const isDouble = instance.type === 'valve_52_double';
+        const { left, right } = resolveValveControls(instance, def);
         const sol14 = String(instance.params.solenoid14 ?? 'Y1');
         const sol12 = String(instance.params.solenoid12 ?? 'Y2');
         const bodyStroke = faulted ? '#dc2626' : '#0f172a';
@@ -835,20 +980,108 @@ export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
         const rightColor = !isActuated ? '#0284c7' : '#64748b';
         return (
           <g>
-            {/* Left ISO solenoid 14 */}
-            <rect
-              x={2}
-              y={23}
-              width={20}
-              height={14}
-              fill={isActuated ? '#fde68a' : '#ffffff'}
-              stroke={isActuated ? '#d97706' : bodyStroke}
-              strokeWidth={1.6}
-            />
-            <line x1={2} y1={37} x2={22} y2={23} stroke={isActuated ? '#d97706' : bodyStroke} strokeWidth={1.5} />
-            <text x={12} y={19} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#0f172a" fontFamily="var(--font-mono)">
-              {sol14}
-            </text>
+            {renderIsoValveOperator({
+              side: 'left',
+              method: left,
+              xEdge: 20,
+              active: isActuated,
+              label: sol14,
+              bodyStroke,
+            })}
+            {/* 2 ISO chamber squares: left [20..60], right [60..100] */}
+            <rect x={20} y={12} width={40} height={36} fill={isActuated ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+            <rect x={60} y={12} width={40} height={36} fill={!isActuated ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+            {/* Left chamber (pos 14): 1 -> 4, 2 -> 3 */}
+            {renderIsoArrow('42_l_14', 30, 48, 30, 12, leftColor, isActuated ? 1.8 : 1.4)}
+            {renderIsoArrow('42_l_23', 50, 12, 50, 48, leftColor, isActuated ? 1.8 : 1.4)}
+            {/* Right chamber (pos 12 / rest): 1 -> 2, 4 -> 3 */}
+            {renderIsoArrow('42_r_43', 70, 12, 90, 48, rightColor, !isActuated ? 1.8 : 1.4)}
+            {renderIsoArrow('42_r_12', 70, 48, 90, 12, rightColor, !isActuated ? 1.8 : 1.4)}
+            {renderIsoValveOperator({
+              side: 'right',
+              method: right,
+              xEdge: 100,
+              active: !isActuated,
+              label: sol12,
+              bodyStroke,
+            })}
+          </g>
+        );
+      }
+
+      case 'valve_43': {
+        const spool = runtime?.spoolPosition ?? 2;
+        const { left, right } = resolveValveControls(instance, def);
+        const sol14 = String(instance.params.solenoid14 ?? 'Y1');
+        const sol12 = String(instance.params.solenoid12 ?? 'Y2');
+        const bodyStroke = faulted ? '#dc2626' : '#0f172a';
+        const leftColor = spool === 1 ? '#0284c7' : '#64748b';
+        const centerColor = spool === 2 ? '#0284c7' : '#64748b';
+        const rightColor = spool === 0 ? '#0284c7' : '#64748b';
+        return (
+          <g>
+            {renderIsoValveOperator({
+              side: 'left',
+              method: left,
+              xEdge: 24,
+              active: spool === 1,
+              label: sol14,
+              bodyStroke,
+              centeringSpring: true,
+            })}
+            {/* 3 ISO chamber squares: [24..68], [68..112], [112..156] */}
+            <rect x={24} y={12} width={44} height={36} fill={spool === 1 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+            <rect x={68} y={12} width={44} height={36} fill={spool === 2 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+            <rect x={112} y={12} width={44} height={36} fill={spool === 0 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+
+            {/* Left square (pos 14): 1 -> 4, 2 -> 3 */}
+            {renderIsoArrow('43_l_14', 36, 48, 36, 12, leftColor, spool === 1 ? 1.8 : 1.4)}
+            {renderIsoArrow('43_l_23', 56, 12, 56, 48, leftColor, spool === 1 ? 1.8 : 1.4)}
+
+            {/* Center square (pos 2 = center closed): all 4 ports closed */}
+            {renderIsoPlug('43_c_4', 80, 12, 'down', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('43_c_1', 80, 48, 'up', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('43_c_2', 100, 12, 'down', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('43_c_3', 100, 48, 'up', centerColor, spool === 2 ? 1.8 : 1.4)}
+
+            {/* Right square (pos 12): 4 -> 3, 1 -> 2 */}
+            {renderIsoArrow('43_r_43', 124, 12, 144, 48, rightColor, spool === 0 ? 1.8 : 1.4)}
+            {renderIsoArrow('43_r_12', 124, 48, 144, 12, rightColor, spool === 0 ? 1.8 : 1.4)}
+
+            {renderIsoValveOperator({
+              side: 'right',
+              method: right,
+              xEdge: 156,
+              active: spool === 0,
+              label: sol12,
+              bodyStroke,
+              centeringSpring: true,
+            })}
+          </g>
+        );
+      }
+
+      case 'valve_52':
+      case 'valve_52_single':
+      case 'valve_52_double': {
+        const spool = runtime?.spoolPosition ?? 0;
+        const isActuated = spool === 1;
+        const { left, right } = resolveValveControls(instance, def);
+        const sol14 = String(instance.params.solenoid14 ?? 'Y1');
+        const sol12 = String(instance.params.solenoid12 ?? 'Y2');
+        const bodyStroke = faulted ? '#dc2626' : '#0f172a';
+        const leftColor = isActuated ? '#0284c7' : '#64748b';
+        const rightColor = !isActuated ? '#0284c7' : '#64748b';
+        return (
+          <g>
+            {renderIsoValveOperator({
+              side: 'left',
+              method: left,
+              xEdge: 22,
+              active: isActuated,
+              label: sol14,
+              bodyStroke,
+            })}
 
             {/* 2 ISO chamber squares: left [22..70], right [70..118] */}
             <rect x={22} y={12} width={48} height={36} fill={isActuated ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
@@ -864,99 +1097,71 @@ export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
             {renderIsoArrow('52_r_12', 94, 48, 102, 12, rightColor, !isActuated ? 1.8 : 1.4)}
             {renderIsoPlug('52_r_3', 110, 48, 'up', rightColor, !isActuated ? 1.8 : 1.4)}
 
-            {/* Right operator: ISO solenoid 12 or ISO return spring */}
-            {isDouble ? (
-              <g>
-                <rect
-                  x={118}
-                  y={23}
-                  width={20}
-                  height={14}
-                  fill={!isActuated ? '#fde68a' : '#ffffff'}
-                  stroke={!isActuated ? '#d97706' : bodyStroke}
-                  strokeWidth={1.6}
-                />
-                <line x1={118} y1={37} x2={138} y2={23} stroke={!isActuated ? '#d97706' : bodyStroke} strokeWidth={1.5} />
-                <text x={128} y={19} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#0f172a" fontFamily="var(--font-mono)">
-                  {sol12}
-                </text>
-              </g>
-            ) : (
-              <path
-                d="M 118 30 L 121 23 L 125 37 L 129 23 L 133 37 L 136 23 L 138 30"
-                fill="none"
-                stroke={bodyStroke}
-                strokeWidth={1.5}
-                strokeLinejoin="round"
-              />
-            )}
+            {renderIsoValveOperator({
+              side: 'right',
+              method: right,
+              xEdge: 118,
+              active: !isActuated,
+              label: sol12,
+              bodyStroke,
+            })}
           </g>
         );
       }
 
+      case 'valve_53':
       case 'valve_53_center': {
-        const spool = runtime?.spoolPosition ?? 0;
+        const spool = runtime?.spoolPosition ?? 2;
+        const { left, right } = resolveValveControls(instance, def);
         const sol14 = String(instance.params.solenoid14 ?? 'Y1');
         const sol12 = String(instance.params.solenoid12 ?? 'Y2');
         const bodyStroke = faulted ? '#dc2626' : '#0f172a';
         const leftColor = spool === 1 ? '#0284c7' : '#64748b';
-        const centerColor = spool === 0 ? '#0284c7' : '#64748b';
-        const rightColor = spool === 2 ? '#0284c7' : '#64748b';
+        const centerColor = spool === 2 ? '#0284c7' : '#64748b';
+        const rightColor = spool === 0 ? '#0284c7' : '#64748b';
         return (
           <g>
-            {/* Left solenoid 14 + centering spring */}
-            <rect
-              x={2}
-              y={23}
-              width={14}
-              height={14}
-              fill={spool === 1 ? '#fde68a' : '#ffffff'}
-              stroke={spool === 1 ? '#d97706' : bodyStroke}
-              strokeWidth={1.5}
-            />
-            <line x1={2} y1={37} x2={16} y2={23} stroke={spool === 1 ? '#d97706' : bodyStroke} strokeWidth={1.4} />
-            <path d="M 16 30 L 18 25 L 20 35 L 22 25 L 24 30" fill="none" stroke={bodyStroke} strokeWidth={1.3} />
-            <text x={9} y={19} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#0f172a" fontFamily="var(--font-mono)">
-              {sol14}
-            </text>
+            {renderIsoValveOperator({
+              side: 'left',
+              method: left,
+              xEdge: 24,
+              active: spool === 1,
+              label: sol14,
+              bodyStroke,
+              centeringSpring: true,
+            })}
 
             {/* 3 ISO chamber squares: [24..68], [68..112], [112..156] */}
             <rect x={24} y={12} width={44} height={36} fill={spool === 1 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
-            <rect x={68} y={12} width={44} height={36} fill={spool === 0 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
-            <rect x={112} y={12} width={44} height={36} fill={spool === 2 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+            <rect x={68} y={12} width={44} height={36} fill={spool === 2 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
+            <rect x={112} y={12} width={44} height={36} fill={spool === 0 ? '#e0f2fe' : '#ffffff'} stroke={bodyStroke} strokeWidth={1.7} />
 
             {/* Left square (pos 14): 5 plugged, 1 -> 4, 2 -> 3 */}
             {renderIsoPlug('53_l_5', 30, 48, 'up', leftColor, spool === 1 ? 1.8 : 1.4)}
             {renderIsoArrow('53_l_14', 46, 48, 38, 12, leftColor, spool === 1 ? 1.8 : 1.4)}
             {renderIsoArrow('53_l_23', 54, 12, 62, 48, leftColor, spool === 1 ? 1.8 : 1.4)}
 
-            {/* Center square (pos 0): all 5 ports closed */}
-            {renderIsoPlug('53_c_5', 74, 48, 'up', centerColor, spool === 0 ? 1.8 : 1.4)}
-            {renderIsoPlug('53_c_4', 82, 12, 'down', centerColor, spool === 0 ? 1.8 : 1.4)}
-            {renderIsoPlug('53_c_1', 90, 48, 'up', centerColor, spool === 0 ? 1.8 : 1.4)}
-            {renderIsoPlug('53_c_2', 98, 12, 'down', centerColor, spool === 0 ? 1.8 : 1.4)}
-            {renderIsoPlug('53_c_3', 106, 48, 'up', centerColor, spool === 0 ? 1.8 : 1.4)}
+            {/* Center square (pos 2 = center closed): all 5 ports closed */}
+            {renderIsoPlug('53_c_5', 74, 48, 'up', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('53_c_4', 82, 12, 'down', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('53_c_1', 90, 48, 'up', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('53_c_2', 98, 12, 'down', centerColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoPlug('53_c_3', 106, 48, 'up', centerColor, spool === 2 ? 1.8 : 1.4)}
 
             {/* Right square (pos 12): 4 -> 5, 1 -> 2, 3 plugged */}
-            {renderIsoArrow('53_r_45', 126, 12, 118, 48, rightColor, spool === 2 ? 1.8 : 1.4)}
-            {renderIsoArrow('53_r_12', 134, 48, 142, 12, rightColor, spool === 2 ? 1.8 : 1.4)}
-            {renderIsoPlug('53_r_3', 150, 48, 'up', rightColor, spool === 2 ? 1.8 : 1.4)}
+            {renderIsoArrow('53_r_45', 126, 12, 118, 48, rightColor, spool === 0 ? 1.8 : 1.4)}
+            {renderIsoArrow('53_r_12', 134, 48, 142, 12, rightColor, spool === 0 ? 1.8 : 1.4)}
+            {renderIsoPlug('53_r_3', 150, 48, 'up', rightColor, spool === 0 ? 1.8 : 1.4)}
 
-            {/* Right centering spring + solenoid 12 */}
-            <path d="M 156 30 L 158 25 L 160 35 L 162 25 L 164 30" fill="none" stroke={bodyStroke} strokeWidth={1.3} />
-            <rect
-              x={164}
-              y={23}
-              width={14}
-              height={14}
-              fill={spool === 2 ? '#fde68a' : '#ffffff'}
-              stroke={spool === 2 ? '#d97706' : bodyStroke}
-              strokeWidth={1.5}
-            />
-            <line x1={164} y1={37} x2={178} y2={23} stroke={spool === 2 ? '#d97706' : bodyStroke} strokeWidth={1.4} />
-            <text x={171} y={19} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#0f172a" fontFamily="var(--font-mono)">
-              {sol12}
-            </text>
+            {renderIsoValveOperator({
+              side: 'right',
+              method: right,
+              xEdge: 156,
+              active: spool === 0,
+              label: sol12,
+              bodyStroke,
+              centeringSpring: true,
+            })}
           </g>
         );
       }

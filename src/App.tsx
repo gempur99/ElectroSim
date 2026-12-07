@@ -1,4 +1,5 @@
 import {
+  Box,
   Copy,
   Eraser,
   Gauge,
@@ -21,10 +22,13 @@ import { LibraryPanel } from './editor/panels/LibraryPanel';
 import { TemplateModal } from './editor/panels/TemplateModal';
 import { useEditorStore } from './editor/store';
 import { ProjectSchema, type LayerFilter } from './model/types';
+import { CutawayModal } from './viz3d/CutawayModal';
 
 export default function App() {
   const { t, i18n } = useTranslation();
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [cutawayOpen, setCutawayOpen] = useState(false);
+  const [cutawayInitialType, setCutawayInitialType] = useState<string | undefined>(undefined);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -168,6 +172,17 @@ export default function App() {
             className="whitespace-nowrap shrink-0 hover:text-slate-900 hover:underline underline-offset-4"
           >
             {t('app.templates')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCutawayInitialType(undefined);
+              setCutawayOpen(true);
+            }}
+            className="flex items-center gap-1 whitespace-nowrap shrink-0 font-semibold text-sky-700 hover:text-sky-900 hover:underline underline-offset-4"
+          >
+            <Box className="h-3.5 w-3.5" />
+            <span>{t('app.cutaway3d')}</span>
           </button>
           <button
             type="button"
@@ -379,7 +394,12 @@ export default function App() {
       <main className="relative flex flex-1 overflow-hidden">
         <LibraryPanel />
         <CircuitCanvas svgRef={svgRef} />
-        <InspectorPanel />
+        <InspectorPanel
+          onOpenCutaway3D={(type) => {
+            setCutawayInitialType(type);
+            setCutawayOpen(true);
+          }}
+        />
 
         {toastMessageKey && (
           <div className="pointer-events-none absolute top-4 left-1/2 z-40 -translate-x-1/2 rounded-md border border-red-300 bg-red-50 px-4 py-2 text-xs font-medium text-red-900 shadow-sm">
@@ -397,6 +417,11 @@ export default function App() {
       />
 
       <TemplateModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
+      <CutawayModal
+        open={cutawayOpen}
+        initialType={cutawayInitialType}
+        onClose={() => setCutawayOpen(false)}
+      />
     </div>
   );
 }

@@ -1,6 +1,12 @@
 import { getComponentDef } from '../../library/registry';
 import { makePortKey } from '../../model/geometry';
-import type { ComponentInstance, Project, UserInteractionInput } from '../../model/types';
+import type {
+  ComponentInstance,
+  Project,
+  UserInteractionInput,
+  ValveControlMethod,
+} from '../../model/types';
+import { resolveValveControls } from '../../model/valveControls';
 import type { NetlistResult } from '../netlist/buildNetlist';
 
 export interface PneumaticComponentInternalState {
@@ -17,6 +23,8 @@ export interface PneumaticComponentInternalState {
   chamberAPressureBar: number;
   chamberBPressureBar: number;
   portPressureBar: number;
+  pilot14Bar: number;
+  pilot12Bar: number;
 }
 
 export interface PneumaticSolveOutput {
@@ -31,9 +39,14 @@ export function createInitialPneumaticState(
   comp: ComponentInstance,
 ): PneumaticComponentInternalState {
   const def = getComponentDef(comp.type);
+  const { left, right } = resolveValveControls(comp, def);
   const initialSpool: 0 | 1 | 2 =
-    def?.behavior.kind === 'directional_valve' && def.behavior.actuation === 'center_closed'
-      ? 2
+    def?.behavior.kind === 'directional_valve'
+      ? def.behavior.valveType === '5_3' || def.behavior.valveType === '4_3'
+        ? 2
+        : left === 'spring' && right !== 'spring'
+          ? 1
+          : 0
       : 0;
   return {
     spoolPosition: initialSpool,
@@ -49,6 +62,8 @@ export function createInitialPneumaticState(
     chamberAPressureBar: 0,
     chamberBPressureBar: 0,
     portPressureBar: 0,
+    pilot14Bar: 0,
+    pilot12Bar: 0,
   };
 }
 
@@ -125,44 +140,71 @@ export function solvePneumaticStep(
     };
 
     if (def.behavior.kind === 'directional_valve') {
-      const act = def.behavior.actuation;
-      if (act === 'manual') {
-        const momentary = Boolean(comp.params.momentary);
-        if (momentary) {
-          next.spoolPosition = userInput.pressedSwitches[comp.id] ? 1 : 0;
-        } else if (userInput.toggledSwitches[comp.id] !== undefined) {
-          next.spoolPosition = userInput.toggledSwitches[comp.id] ? 1 : 0;
+      const { left, right } = resolveValveControls(comp, def);
+      const evalSideCommand = (method: ValveControlMethod, side: 'left' | 'right'): boolean => {
+        const solParam = side === 'left' ? 'solenoid14' : 'solenoid12';
+        const defaultSol = side === 'left' ? 'Y1' : 'Y2';
+        const inputKey = side === 'left' ? comp.id : `${comp.id}:right`;
+        const pilotBar = side === 'left' ? prev.pilot14Bar : prev.pilot12Bar;
+
+        switch (method) {
+          case 'solenoid': {
+            const lbl = String(comp.params[solParam] ?? defaultSol).trim();
+            return lbl.length > 0 && energizedSolenoidLabels.has(lbl);
+          }
+          case 'manual_button':
+            return Boolean(userInput.pressedSwitches[inputKey]);
+          case 'manual_detent':
+          case 'roller_lever':
+            return Boolean(userInput.toggledSwitches[inputKey]);
+          case 'pneumatic_pilot':
+            return pilotBar >= MIN_OPERATING_BAR;
+          case 'spring':
+          case 'none':
+          default:
+            return false;
         }
-      } else if (act === 'single_solenoid') {
-        const lbl = String(comp.params.solenoid14 ?? 'Y1').trim();
-        next.spoolPosition = energizedSolenoidLabels.has(lbl) ? 1 : 0;
-      } else if (act === 'double_solenoid') {
-        const lbl14 = String(comp.params.solenoid14 ?? 'Y1').trim();
-        const lbl12 = String(comp.params.solenoid12 ?? 'Y2').trim();
-        const s14 = energizedSolenoidLabels.has(lbl14);
-        const s12 = energizedSolenoidLabels.has(lbl12);
-        if (s14 && s12) {
-          next.doubleSolenoidConflict = true;
-          // Keep last spool position on conflict
-        } else if (s14) {
-          next.spoolPosition = 1;
-        } else if (s12) {
-          next.spoolPosition = 0;
-        }
-      } else if (act === 'center_closed') {
-        const lbl14 = String(comp.params.solenoid14 ?? 'Y1').trim();
-        const lbl12 = String(comp.params.solenoid12 ?? 'Y2').trim();
-        const s14 = energizedSolenoidLabels.has(lbl14);
-        const s12 = energizedSolenoidLabels.has(lbl12);
-        if (s14 && s12) {
+      };
+
+      const hasLeftSpring = left === 'spring';
+      const hasRightSpring = right === 'spring';
+      const leftActive = evalSideCommand(left, 'left');
+      const rightActive = evalSideCommand(right, 'right');
+
+      if (def.behavior.valveType === '5_3' || def.behavior.valveType === '4_3') {
+        if (leftActive && rightActive) {
           next.doubleSolenoidConflict = true;
           next.spoolPosition = 2;
-        } else if (s14) {
+        } else if (leftActive) {
           next.spoolPosition = 1;
-        } else if (s12) {
+        } else if (rightActive) {
           next.spoolPosition = 0;
         } else {
           next.spoolPosition = 2;
+        }
+      } else {
+        if (leftActive && rightActive) {
+          next.doubleSolenoidConflict = true;
+        } else if (leftActive) {
+          next.spoolPosition = 1;
+        } else if (rightActive) {
+          next.spoolPosition = 0;
+        } else if (hasRightSpring && !hasLeftSpring) {
+          next.spoolPosition = 0;
+        } else if (hasLeftSpring && !hasRightSpring) {
+          next.spoolPosition = 1;
+        } else if (
+          left === 'manual_detent' &&
+          userInput.toggledSwitches[comp.id] === false &&
+          right === 'none'
+        ) {
+          next.spoolPosition = 0;
+        } else if (
+          right === 'manual_detent' &&
+          userInput.toggledSwitches[`${comp.id}:right`] === false &&
+          left === 'none'
+        ) {
+          next.spoolPosition = 1;
         }
       }
     }
@@ -277,6 +319,23 @@ export function solvePneumaticStep(
             } else {
               addConn(p2, p3);
             }
+          } else if (bh.valveType === '4_2') {
+            if (st.spoolPosition === 1) {
+              addConn(p1, p4);
+              addConn(p2, p3);
+            } else {
+              addConn(p1, p2);
+              addConn(p4, p3);
+            }
+          } else if (bh.valveType === '4_3') {
+            if (st.spoolPosition === 1) {
+              addConn(p1, p4);
+              addConn(p2, p3);
+            } else if (st.spoolPosition === 0) {
+              addConn(p1, p2);
+              addConn(p4, p3);
+            }
+            // Center (2): all blocked
           } else if (bh.valveType === '5_2') {
             if (st.spoolPosition === 1) {
               addConn(p1, p4);
@@ -542,6 +601,14 @@ export function solvePneumaticStep(
           st.supplyMissing = true;
         }
       }
+      const p14Idx = def.behavior.ports.p14
+        ? getPortNetIdx(comp.id, def.behavior.ports.p14)
+        : undefined;
+      const p12Idx = def.behavior.ports.p12
+        ? getPortNetIdx(comp.id, def.behavior.ports.p12)
+        : undefined;
+      st.pilot14Bar = p14Idx !== undefined ? currentNetPressures[p14Idx] : 0;
+      st.pilot12Bar = p12Idx !== undefined ? currentNetPressures[p12Idx] : 0;
     } else if (def.behavior.kind === 'pneumatic_gauge') {
       const idx = getPortNetIdx(comp.id, def.behavior.port);
       st.portPressureBar = idx !== undefined ? Math.round(currentNetPressures[idx] * 100) / 100 : 0;

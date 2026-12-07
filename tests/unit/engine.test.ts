@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_COMPONENTS } from '../../src/library/registry';
+import { ALL_COMPONENTS, buildDefaultParams, getComponentDef } from '../../src/library/registry';
 import type { ComponentInstance, Project, Wire } from '../../src/model/types';
+import { isValvePortVisible, resolveValveControls } from '../../src/model/valveControls';
 import { buildNetlist } from '../../src/sim/netlist/buildNetlist';
 import { createEmptyInput, SimulationEngine } from '../../src/sim/SimulationEngine';
 
@@ -214,6 +215,177 @@ describe('Fault Detector Coverage', () => {
     expect(snap.components['h1'].energized).toBe(true);
     expect(snap.components['h2'].energized).toBe(true);
     expect(snap.diagnostics).toHaveLength(0);
+  });
+
+  it('provides plain (polos) KKA valves by default and supports dynamic left/right control methods', () => {
+    const def52 = getComponentDef('valve_52')!;
+    const def32 = getComponentDef('valve_32')!;
+    const plain52: ComponentInstance = {
+      id: 'v52',
+      type: 'valve_52',
+      label: '1V1',
+      x: 100,
+      y: 0,
+      rotation: 0,
+      mirrored: false,
+      params: buildDefaultParams(def52),
+    };
+    expect(resolveValveControls(plain52, def52)).toEqual({ left: 'none', right: 'none' });
+    expect(isValvePortVisible('14', plain52, def52)).toBe(false);
+    expect(isValvePortVisible('12', plain52, def52)).toBe(false);
+    expect(isValvePortVisible('1', plain52, def52)).toBe(true);
+
+    // Test manual pushbutton + spring on plain valve_32
+    const manual32: ComponentInstance = {
+      id: 'v32',
+      type: 'valve_32',
+      label: '1V2',
+      x: 0,
+      y: 0,
+      rotation: 0,
+      mirrored: false,
+      params: { ...buildDefaultParams(def32), leftControl: 'manual_button', rightControl: 'spring' },
+    };
+    const manualProject = makeBaseProject(
+      [
+        { id: 'z1', type: 'compressor', label: '0Z1', x: 0, y: 0, rotation: 0, mirrored: false, params: { pressureBar: 6 } },
+        manual32,
+        { id: 'a1', type: 'cylinder_single', label: '1A1', x: 200, y: 0, rotation: 0, mirrored: false, params: { strokeMm: 100, boreMm: 32, loadN: 20 } },
+      ],
+      [
+        { id: 'w1', domain: 'pneumatic', from: { componentId: 'z1', portId: '1' }, to: { componentId: 'v32', portId: '1' }, waypoints: [] },
+        { id: 'w2', domain: 'pneumatic', from: { componentId: 'v32', portId: '2' }, to: { componentId: 'a1', portId: 'A' }, waypoints: [] },
+      ],
+    );
+    const manualEngine = new SimulationEngine(manualProject);
+    let snap = manualEngine.step(20);
+    expect(snap.components['v32'].spoolPosition).toBe(0);
+
+    manualEngine.setInput({ ...createEmptyInput(), pressedSwitches: { v32: true } });
+    for (let i = 0; i < 6; i++) snap = manualEngine.step(20);
+    expect(snap.components['v32'].spoolPosition).toBe(1);
+    expect(snap.components['a1'].pistonNorm).toBeGreaterThan(0.1);
+
+    manualEngine.setInput(createEmptyInput());
+    snap = manualEngine.step(20);
+    expect(snap.components['v32'].spoolPosition).toBe(0);
+
+    // Test pneumatic_pilot + spring on plain valve_52 and pilot port visibility
+    const pilot52: ComponentInstance = {
+      ...plain52,
+      params: { ...plain52.params, leftControl: 'pneumatic_pilot', rightControl: 'spring' },
+    };
+    expect(isValvePortVisible('14', pilot52, def52)).toBe(true);
+    expect(isValvePortVisible('12', pilot52, def52)).toBe(false);
+
+    const pilotProject = makeBaseProject(
+      [
+        { id: 'z1', type: 'compressor', label: '0Z1', x: 0, y: 0, rotation: 0, mirrored: false, params: { pressureBar: 6 } },
+        pilot52,
+        { id: 'a2', type: 'cylinder_double', label: '2A1', x: 220, y: 0, rotation: 0, mirrored: false, params: { strokeMm: 100, boreMm: 32, loadN: 20 } },
+      ],
+      [
+        { id: 'w1', domain: 'pneumatic', from: { componentId: 'z1', portId: '1' }, to: { componentId: 'v52', portId: '1' }, waypoints: [] },
+        { id: 'w2', domain: 'pneumatic', from: { componentId: 'z1', portId: '1' }, to: { componentId: 'v52', portId: '14' }, waypoints: [] },
+        { id: 'w3', domain: 'pneumatic', from: { componentId: 'v52', portId: '4' }, to: { componentId: 'a2', portId: 'A' }, waypoints: [] },
+        { id: 'w4', domain: 'pneumatic', from: { componentId: 'v52', portId: '2' }, to: { componentId: 'a2', portId: 'B' }, waypoints: [] },
+      ],
+    );
+    const pilotEngine = new SimulationEngine(pilotProject);
+    snap = pilotEngine.step(20); // samples pilot14Bar = 6 bar
+    for (let i = 0; i < 6; i++) snap = pilotEngine.step(20); // reacts to pilot14Bar and extends
+    expect(snap.components['v52'].spoolPosition).toBe(1);
+    expect(snap.components['a2'].pistonNorm).toBeGreaterThan(0.1);
+  });
+
+  it('supports plain configurable KKA 4/2 and KKA 4/3 directional valves', () => {
+    const visibleValves = ALL_COMPONENTS.filter(
+      (c) => c.category === 'pneu_valves' && !c.hiddenInLibrary,
+    ).map((c) => c.type);
+    expect(visibleValves).toEqual(['valve_32', 'valve_42', 'valve_43', 'valve_52', 'valve_53']);
+
+    const def42 = getComponentDef('valve_42')!;
+    const def43 = getComponentDef('valve_43')!;
+
+    const v42: ComponentInstance = {
+      id: 'v42',
+      type: 'valve_42',
+      label: '1V1',
+      x: 100,
+      y: 0,
+      rotation: 0,
+      mirrored: false,
+      params: { ...buildDefaultParams(def42), leftControl: 'manual_button', rightControl: 'spring' },
+    };
+    const p42 = makeBaseProject(
+      [
+        { id: 'z1', type: 'compressor', label: '0Z1', x: 0, y: 0, rotation: 0, mirrored: false, params: { pressureBar: 6 } },
+        v42,
+        { id: 'a1', type: 'cylinder_double', label: '1A1', x: 240, y: 0, rotation: 0, mirrored: false, params: { strokeMm: 100, boreMm: 32, loadN: 20 } },
+      ],
+      [
+        { id: 'w1', domain: 'pneumatic', from: { componentId: 'z1', portId: '1' }, to: { componentId: 'v42', portId: '1' }, waypoints: [] },
+        { id: 'w2', domain: 'pneumatic', from: { componentId: 'v42', portId: '4' }, to: { componentId: 'a1', portId: 'A' }, waypoints: [] },
+        { id: 'w3', domain: 'pneumatic', from: { componentId: 'v42', portId: '2' }, to: { componentId: 'a1', portId: 'B' }, waypoints: [] },
+      ],
+    );
+    const e42 = new SimulationEngine(p42);
+    let snap = e42.step(20);
+    expect(snap.components['v42'].spoolPosition).toBe(0);
+
+    e42.setInput({ ...createEmptyInput(), pressedSwitches: { v42: true } });
+    for (let i = 0; i < 6; i++) snap = e42.step(20);
+    expect(snap.components['v42'].spoolPosition).toBe(1);
+    expect(snap.components['a1'].pistonNorm).toBeGreaterThan(0.1);
+
+    e42.setInput(createEmptyInput());
+    for (let i = 0; i < 6; i++) snap = e42.step(20);
+    expect(snap.components['v42'].spoolPosition).toBe(0);
+
+    // 4/3 center-closed valve with manual detent on left and right
+    const v43: ComponentInstance = {
+      id: 'v43',
+      type: 'valve_43',
+      label: '2V1',
+      x: 100,
+      y: 0,
+      rotation: 0,
+      mirrored: false,
+      params: { ...buildDefaultParams(def43), leftControl: 'manual_detent', rightControl: 'manual_detent' },
+    };
+    const p43 = makeBaseProject(
+      [
+        { id: 'z1', type: 'compressor', label: '0Z1', x: 0, y: 0, rotation: 0, mirrored: false, params: { pressureBar: 6 } },
+        v43,
+        { id: 'a2', type: 'cylinder_double', label: '2A1', x: 260, y: 0, rotation: 0, mirrored: false, params: { strokeMm: 100, boreMm: 32, loadN: 20 } },
+      ],
+      [
+        { id: 'w1', domain: 'pneumatic', from: { componentId: 'z1', portId: '1' }, to: { componentId: 'v43', portId: '1' }, waypoints: [] },
+        { id: 'w2', domain: 'pneumatic', from: { componentId: 'v43', portId: '4' }, to: { componentId: 'a2', portId: 'A' }, waypoints: [] },
+        { id: 'w3', domain: 'pneumatic', from: { componentId: 'v43', portId: '2' }, to: { componentId: 'a2', portId: 'B' }, waypoints: [] },
+      ],
+    );
+    const e43 = new SimulationEngine(p43);
+    snap = e43.step(20);
+    expect(snap.components['v43'].spoolPosition).toBe(2);
+    expect(snap.components['a2'].pistonNorm).toBe(0);
+
+    e43.setInput({ ...createEmptyInput(), toggledSwitches: { v43: true } });
+    for (let i = 0; i < 6; i++) snap = e43.step(20);
+    expect(snap.components['v43'].spoolPosition).toBe(1);
+    const midPos = snap.components['a2'].pistonNorm;
+    expect(midPos).toBeGreaterThan(0.1);
+
+    // Release to center-closed: spool centers at 2 and holds piston
+    e43.setInput(createEmptyInput());
+    for (let i = 0; i < 3; i++) snap = e43.step(20);
+    expect(snap.components['v43'].spoolPosition).toBe(2);
+
+    // Actuate right side (12): retracts piston toward 0
+    e43.setInput({ ...createEmptyInput(), toggledSwitches: { 'v43:right': true } });
+    for (let i = 0; i < 6; i++) snap = e43.step(20);
+    expect(snap.components['v43'].spoolPosition).toBe(0);
+    expect(snap.components['a2'].pistonNorm).toBeLessThan(midPos);
   });
 });
 

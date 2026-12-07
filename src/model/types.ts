@@ -163,14 +163,16 @@ export type BehaviorSpec =
     }
   | {
       kind: 'directional_valve';
-      valveType: '3_2' | '5_2' | '5_3';
-      actuation: 'manual' | 'single_solenoid' | 'double_solenoid' | 'center_closed';
+      valveType: '3_2' | '4_2' | '4_3' | '5_2' | '5_3';
+      actuation: 'plain' | 'manual' | 'single_solenoid' | 'double_solenoid' | 'center_closed';
       ports: {
         p1: string;
         p2: string;
         p3: string;
         p4?: string;
         p5?: string;
+        p14?: string;
+        p12?: string;
       };
     }
   | {
@@ -204,6 +206,15 @@ export type ComponentCategory =
   | 'pneu_flow'
   | 'pneu_actuators';
 
+export type ValveControlMethod =
+  | 'none'
+  | 'manual_button'
+  | 'manual_detent'
+  | 'roller_lever'
+  | 'solenoid'
+  | 'pneumatic_pilot'
+  | 'spring';
+
 export interface ComponentDef {
   type: string;
   domain: Domain | 'hybrid';
@@ -215,6 +226,7 @@ export interface ComponentDef {
   ports: PortDef[];
   params: ParamDef[];
   behavior: BehaviorSpec;
+  hiddenInLibrary?: boolean;
 }
 
 export type RotationDeg = 0 | 90 | 180 | 270;

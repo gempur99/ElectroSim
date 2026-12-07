@@ -11,6 +11,11 @@ import {
   snapToGrid,
 } from '../../model/geometry';
 import type { Domain, Point2D, Project } from '../../model/types';
+import {
+  isManualControlMethod,
+  isValvePortVisible,
+  resolveValveControls,
+} from '../../model/valveControls';
 import { useEditorStore } from '../store';
 
 interface CircuitCanvasProps {
@@ -48,6 +53,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
   const tool = useEditorStore((s) => s.tool);
   const probePortA = useEditorStore((s) => s.probePortA);
   const probePortB = useEditorStore((s) => s.probePortB);
+  const userInput = useEditorStore((s) => s.userInput);
 
   const setSelection = useEditorStore((s) => s.setSelection);
   const addComponent = useEditorStore((s) => s.addComponent);
@@ -662,13 +668,37 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
             const isHighlighted = highlightedCompIds.includes(comp.id);
             const runtime = snapshot.components[comp.id];
 
-            const isInteractive =
-              def.behavior.kind === 'manual_switch' ||
-              def.behavior.kind === 'protection' ||
-              (def.behavior.kind === 'directional_valve' && def.behavior.actuation === 'manual');
-            const isMomentary =
-              (def.behavior.kind === 'manual_switch' && def.behavior.momentary) ||
-              (def.behavior.kind === 'directional_valve' && Boolean(comp.params.momentary));
+            const isSwitchInteractive =
+              def.behavior.kind === 'manual_switch' || def.behavior.kind === 'protection';
+            const isSwitchMomentary =
+              def.behavior.kind === 'manual_switch' && def.behavior.momentary;
+
+            const valveControls =
+              def.behavior.kind === 'directional_valve' ? resolveValveControls(comp, def) : null;
+            const leftValveManual =
+              valveControls && isManualControlMethod(valveControls.left)
+                ? {
+                    side: 'left' as const,
+                    inputKey: comp.id,
+                    momentary: valveControls.left === 'manual_button',
+                    active:
+                      valveControls.left === 'manual_button'
+                        ? Boolean(userInput.pressedSwitches[comp.id])
+                        : Boolean(userInput.toggledSwitches[comp.id] ?? runtime?.spoolPosition === 1),
+                  }
+                : null;
+            const rightValveManual =
+              valveControls && isManualControlMethod(valveControls.right)
+                ? {
+                    side: 'right' as const,
+                    inputKey: `${comp.id}:right`,
+                    momentary: valveControls.right === 'manual_button',
+                    active:
+                      valveControls.right === 'manual_button'
+                        ? Boolean(userInput.pressedSwitches[`${comp.id}:right`])
+                        : Boolean(userInput.toggledSwitches[`${comp.id}:right`]),
+                  }
+                : null;
 
             const cx = def.width / 2;
             const cy = def.height / 2;
@@ -752,7 +782,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                 </text>
 
                 {/* Interactive Switch/Button Actuation Badge during simulation */}
-                {isInteractive && (
+                {isSwitchInteractive && (
                   <g
                     transform={`translate(${comp.x + def.width + 4}, ${comp.y + def.height / 2 - 11})`}
                     className="cursor-pointer"
@@ -763,7 +793,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                       } catch {
                         // Ignore
                       }
-                      if (isMomentary) {
+                      if (isSwitchMomentary) {
                         setSwitchPressed(comp.id, true);
                       } else {
                         toggleSwitch(comp.id);
@@ -771,13 +801,13 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                     }}
                     onPointerUp={(e) => {
                       e.stopPropagation();
-                      if (isMomentary) {
+                      if (isSwitchMomentary) {
                         setSwitchPressed(comp.id, false);
                       }
                     }}
                     onPointerCancel={(e) => {
                       e.stopPropagation();
-                      if (isMomentary) {
+                      if (isSwitchMomentary) {
                         setSwitchPressed(comp.id, false);
                       }
                     }}
@@ -786,7 +816,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                       width={36}
                       height={24}
                       rx={4}
-                      fill={runtime?.closed || runtime?.spoolPosition === 1 ? '#0284c7' : '#ffffff'}
+                      fill={runtime?.closed ? '#0284c7' : '#ffffff'}
                       stroke="#cbd5e1"
                       strokeWidth={1.2}
                     />
@@ -796,16 +826,78 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                       textAnchor="middle"
                       fontSize={9}
                       fontWeight={700}
-                      fill={runtime?.closed || runtime?.spoolPosition === 1 ? '#ffffff' : '#334155'}
+                      fill={runtime?.closed ? '#ffffff' : '#334155'}
                       fontFamily="var(--font-mono)"
                     >
-                      {isMomentary ? 'PUSH' : runtime?.closed || runtime?.spoolPosition === 1 ? 'ON' : 'OFF'}
+                      {isSwitchMomentary ? 'PUSH' : runtime?.closed ? 'ON' : 'OFF'}
                     </text>
                   </g>
                 )}
 
+                {/* Interactive Left/Right Manual & Roller Badges for Configurable KKA */}
+                {[leftValveManual, rightValveManual]
+                  .filter((item): item is NonNullable<typeof item> => item !== null)
+                  .map((badge) => {
+                    const bx = badge.side === 'left' ? comp.x - 42 : comp.x + def.width + 6;
+                    const by = badge.side === 'left' ? comp.y + def.height / 2 - 6 : comp.y + def.height / 2 - 12;
+                    return (
+                      <g
+                        key={badge.side}
+                        transform={`translate(${bx}, ${by})`}
+                        className="cursor-pointer"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          try {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          } catch {
+                            // Ignore
+                          }
+                          if (badge.momentary) {
+                            setSwitchPressed(badge.inputKey, true);
+                          } else {
+                            toggleSwitch(badge.inputKey);
+                          }
+                        }}
+                        onPointerUp={(e) => {
+                          e.stopPropagation();
+                          if (badge.momentary) {
+                            setSwitchPressed(badge.inputKey, false);
+                          }
+                        }}
+                        onPointerCancel={(e) => {
+                          e.stopPropagation();
+                          if (badge.momentary) {
+                            setSwitchPressed(badge.inputKey, false);
+                          }
+                        }}
+                      >
+                        <rect
+                          width={36}
+                          height={24}
+                          rx={4}
+                          fill={badge.active ? '#0284c7' : '#ffffff'}
+                          stroke="#cbd5e1"
+                          strokeWidth={1.2}
+                        />
+                        <text
+                          x={18}
+                          y={15}
+                          textAnchor="middle"
+                          fontSize={9}
+                          fontWeight={700}
+                          fill={badge.active ? '#ffffff' : '#334155'}
+                          fontFamily="var(--font-mono)"
+                        >
+                          {badge.momentary ? 'PUSH' : badge.active ? 'ON' : 'OFF'}
+                        </text>
+                      </g>
+                    );
+                  })}
+
                 {/* PORTS (rendered upright in world coords so text stays readable) */}
-                {def.ports.map((port) => {
+                {def.ports
+                  .filter((port) => isValvePortVisible(port.id, comp, def))
+                  .map((port) => {
                   const pos = getPortWorldPosition(comp, def, port.id);
                   if (!pos) return null;
                   const key = makePortKey(comp.id, port.id);

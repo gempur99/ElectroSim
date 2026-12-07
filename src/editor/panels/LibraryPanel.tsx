@@ -30,6 +30,7 @@ export function LibraryPanel() {
       map.set(cat, []);
     }
     for (const def of ALL_COMPONENTS) {
+      if (def.hiddenInLibrary) continue;
       if (domainTab === 'electric' && def.domain === 'pneumatic') continue;
       if (domainTab === 'pneumatic' && def.domain === 'electric') continue;
       const label = t(def.nameKey).toLowerCase();

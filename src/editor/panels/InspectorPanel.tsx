@@ -1,7 +1,8 @@
-import { AlertTriangle, CheckCircle2, FlipHorizontal2, Gauge, RotateCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, Box, CheckCircle2, FlipHorizontal2, Gauge, RotateCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getComponentDef } from '../../library/registry';
+import { resolveValveControls } from '../../model/valveControls';
 import { TimingDiagram } from '../../viz/TimingDiagram';
 import { useEditorStore } from '../store';
 
@@ -15,7 +16,11 @@ const WIRE_COLORS = [
   { label: 'Air', value: '#0284c7' },
 ];
 
-export function InspectorPanel() {
+interface InspectorPanelProps {
+  onOpenCutaway3D?: (componentType: string) => void;
+}
+
+export function InspectorPanel({ onOpenCutaway3D }: InspectorPanelProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<'properties' | 'diagnostics' | 'diagram'>('properties');
 
@@ -203,6 +208,17 @@ export function InspectorPanel() {
                   </div>
                 </div>
 
+                {onOpenCutaway3D && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCutaway3D(selectedComp.type)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                  >
+                    <Box className="h-3.5 w-3.5" />
+                    <span>{t('editor.inspect3d')}</span>
+                  </button>
+                )}
+
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     {t('param.label')}
@@ -215,70 +231,108 @@ export function InspectorPanel() {
                   />
                 </div>
 
-                {selectedDef.params.map((param) => {
-                  const val = selectedComp.params[param.key] ?? param.defaultValue;
+                {(() => {
+                  const valveControls =
+                    selectedDef.behavior.kind === 'directional_valve'
+                      ? resolveValveControls(selectedComp, selectedDef)
+                      : null;
+
                   return (
-                    <div key={param.key}>
-                      <label className="mb-1 flex items-center justify-between text-xs font-medium text-slate-700">
-                        <span>{t(param.labelKey)}</span>
-                        {param.unit && (
-                          <span className="font-mono text-[11px] text-slate-400">{param.unit}</span>
+                    <>
+                      {selectedDef.params
+                        .filter((param) => {
+                          if (!valveControls) return true;
+                          if (param.key === 'solenoid14') return valveControls.left === 'solenoid';
+                          if (param.key === 'solenoid12') return valveControls.right === 'solenoid';
+                          return true;
+                        })
+                        .map((param) => {
+                          const val = selectedComp.params[param.key] ?? param.defaultValue;
+                          return (
+                            <div key={param.key}>
+                              <label className="mb-1 flex items-center justify-between text-xs font-medium text-slate-700">
+                                <span>{t(param.labelKey)}</span>
+                                {param.unit && (
+                                  <span className="font-mono text-[11px] text-slate-400">
+                                    {param.unit}
+                                  </span>
+                                )}
+                              </label>
+                              {param.type === 'number' && (
+                                <input
+                                  type="number"
+                                  value={Number(val)}
+                                  min={param.min}
+                                  max={param.max}
+                                  step={param.step ?? 1}
+                                  onChange={(e) =>
+                                    updateParam(
+                                      selectedComp.id,
+                                      param.key,
+                                      Number(e.target.value),
+                                    )
+                                  }
+                                  className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none"
+                                />
+                              )}
+                              {param.type === 'string' && (
+                                <input
+                                  type="text"
+                                  value={String(val)}
+                                  onChange={(e) =>
+                                    updateParam(selectedComp.id, param.key, e.target.value)
+                                  }
+                                  className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
+                                />
+                              )}
+                              {param.type === 'boolean' && (
+                                <label className="flex items-center gap-2 text-xs text-slate-700">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(val)}
+                                    onChange={(e) =>
+                                      updateParam(selectedComp.id, param.key, e.target.checked)
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300 text-sky-600"
+                                  />
+                                  <span>{Boolean(val) ? 'ON' : 'OFF'}</span>
+                                </label>
+                              )}
+                              {param.type === 'select' && param.options && (
+                                <select
+                                  value={String(val)}
+                                  onChange={(e) =>
+                                    updateParam(selectedComp.id, param.key, e.target.value)
+                                  }
+                                  className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
+                                >
+                                  {param.options.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {t(opt.labelKey)}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+                          );
+                        })}
+                      {valveControls &&
+                        valveControls.left === 'none' &&
+                        valveControls.right === 'none' && (
+                          <p className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] leading-snug text-amber-900">
+                            {t('editor.kkaPlainHint')}
+                          </p>
                         )}
-                      </label>
-                      {param.type === 'number' && (
-                        <input
-                          type="number"
-                          value={Number(val)}
-                          min={param.min}
-                          max={param.max}
-                          step={param.step ?? 1}
-                          onChange={(e) =>
-                            updateParam(selectedComp.id, param.key, Number(e.target.value))
-                          }
-                          className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 font-mono text-xs tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none"
-                        />
-                      )}
-                      {param.type === 'string' && (
-                        <input
-                          type="text"
-                          value={String(val)}
-                          onChange={(e) =>
-                            updateParam(selectedComp.id, param.key, e.target.value)
-                          }
-                          className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
-                        />
-                      )}
-                      {param.type === 'boolean' && (
-                        <label className="flex items-center gap-2 text-xs text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(val)}
-                            onChange={(e) =>
-                              updateParam(selectedComp.id, param.key, e.target.checked)
-                            }
-                            className="h-4 w-4 rounded border-slate-300 text-sky-600"
-                          />
-                          <span>{Boolean(val) ? 'ON' : 'OFF'}</span>
-                        </label>
-                      )}
-                      {param.type === 'select' && param.options && (
-                        <select
-                          value={String(val)}
-                          onChange={(e) =>
-                            updateParam(selectedComp.id, param.key, e.target.value)
-                          }
-                          className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none"
-                        >
-                          {param.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {t(opt.labelKey)}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
+                      {valveControls &&
+                        (valveControls.left === 'pneumatic_pilot' ||
+                          valveControls.right === 'pneumatic_pilot') && (
+                          <p className="rounded-md border border-sky-200 bg-sky-50 px-2.5 py-2 text-[11px] leading-snug text-sky-900">
+                            {t('editor.kkaPilotHint')}
+                          </p>
+                        )}
+                    </>
                   );
-                })}
+                })()}
 
                 {selectedDef.behavior.kind === 'protection' && (
                   <div className="flex gap-2 border-t border-slate-200 pt-3">

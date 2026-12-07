@@ -15,6 +15,7 @@ export interface Complex {
 
 export interface ElectricalComponentInternalState {
   energized: boolean;
+  ownCoilEnergized: boolean;
   active: boolean;
   coilTimerMs: number;
   timerElapsedMs: number;
@@ -208,6 +209,19 @@ function stampContactPairs(
   }
 }
 
+function hasCoilTerminalWiring(
+  netlist: NetlistResult,
+  compId: string,
+  portA: string,
+  portB: string,
+): boolean {
+  const netA = netlist.electricPortToNet[makePortKey(compId, portA)];
+  const netB = netlist.electricPortToNet[makePortKey(compId, portB)];
+  const wiresA = netA ? (netlist.electricNetWires[netA]?.length ?? 0) : 0;
+  const wiresB = netB ? (netlist.electricNetWires[netB]?.length ?? 0) : 0;
+  return wiresA > 0 || wiresB > 0;
+}
+
 export function createInitialElectricalState(
   comp: ComponentInstance,
 ): ElectricalComponentInternalState {
@@ -225,6 +239,7 @@ export function createInitialElectricalState(
 
   return {
     energized: false,
+    ownCoilEnergized: false,
     active: defaultClosed,
     coilTimerMs: 0,
     timerElapsedMs: 0,
@@ -307,6 +322,18 @@ export function solveElectricalStep(
     } else if (def.behavior.kind === 'linked_contact') {
       next.active = Boolean(sensorActuated[comp.id]);
       next.closed = next.active;
+    } else if (def.behavior.kind === 'coil_driven_switch') {
+      const coilWired = hasCoilTerminalWiring(
+        netlist,
+        comp.id,
+        def.behavior.coil.a,
+        def.behavior.coil.b,
+      );
+      if (!coilWired && def.behavior.contacts.length > 0) {
+        next.ownCoilEnergized = false;
+        next.energized = Boolean(sensorActuated[comp.id]);
+        next.active = next.energized;
+      }
     }
 
     states[comp.id] = next;
@@ -845,27 +872,40 @@ export function solveElectricalStep(
     };
 
     if (bh.kind === 'coil_driven_switch') {
-      const ratedV = Number(comp.params[bh.coil.ratedVParam] ?? 24);
-      const cType = String(comp.params.currentType ?? bh.coil.currentType);
-      const { powered, effectiveV } = evaluateSupply(
-        bh.coil.a,
-        bh.coil.b,
-        ratedV,
-        cType,
-        bh.coil.pullInRatio,
-        bh.coil.dropOutRatio,
-      );
-      st.currentA = effectiveV / 200;
+      const coilWired = hasCoilTerminalWiring(netlist, comp.id, bh.coil.a, bh.coil.b);
+      if (!coilWired && bh.contacts.length > 0) {
+        st.currentA = 0;
+        st.voltageDropV = 0;
+        st.voltageDc = 0;
+        st.voltageAc = 0;
+        st.coilTimerMs = 0;
+        st.ownCoilEnergized = false;
+        st.energized = Boolean(sensorActuated[comp.id]);
+        st.active = st.energized;
+      } else {
+        const ratedV = Number(comp.params[bh.coil.ratedVParam] ?? 24);
+        const cType = String(comp.params.currentType ?? bh.coil.currentType);
+        const { powered, effectiveV } = evaluateSupply(
+          bh.coil.a,
+          bh.coil.b,
+          ratedV,
+          cType,
+          bh.coil.pullInRatio,
+          bh.coil.dropOutRatio,
+        );
+        st.currentA = effectiveV / 200;
 
-      if (powered !== st.energized) {
-        st.coilTimerMs += dtMs;
-        if (st.coilTimerMs >= bh.coil.delayMs) {
-          st.energized = powered;
-          st.active = powered;
+        if (powered !== st.ownCoilEnergized) {
+          st.coilTimerMs += dtMs;
+          if (st.coilTimerMs >= bh.coil.delayMs) {
+            st.ownCoilEnergized = powered;
+            st.coilTimerMs = 0;
+          }
+        } else {
           st.coilTimerMs = 0;
         }
-      } else {
-        st.coilTimerMs = 0;
+        st.energized = st.ownCoilEnergized;
+        st.active = st.ownCoilEnergized;
       }
     } else if (bh.kind === 'timer') {
       const ratedV = Number(comp.params[bh.coil.ratedVParam] ?? 24);

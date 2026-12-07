@@ -673,6 +673,31 @@ export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
         );
       }
 
+      case 'contact_3p': {
+        const isClosed = active;
+        const cStroke = faulted ? '#dc2626' : isClosed ? '#d97706' : '#0f172a';
+        return (
+          <g>
+            <rect x={4} y={8} width={w - 8} height={h - 16} fill="transparent" />
+            <line x1={12} y1={40} x2={100} y2={40} stroke="#94a3b8" strokeDasharray="3 2" strokeWidth={1.2} />
+            {[20, 60, 100].map((px) => (
+              <g key={px}>
+                <line x1={px} y1={12} x2={px} y2={26} stroke={cStroke} strokeWidth={1.8} />
+                <line x1={px} y1={54} x2={px} y2={68} stroke={cStroke} strokeWidth={1.8} />
+                <line
+                  x1={px}
+                  y1={54}
+                  x2={isClosed ? px : px - 9}
+                  y2={isClosed ? 26 : 27}
+                  stroke={cStroke}
+                  strokeWidth={2}
+                />
+              </g>
+            ))}
+          </g>
+        );
+      }
+
       case 'proximity_pnp':
         return (
           <g>

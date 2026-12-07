@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_COMPONENTS, buildDefaultParams, getComponentDef } from '../../src/library/registry';
+import { ALL_COMPONENTS, buildDefaultParams, generateNextLabel, getComponentDef } from '../../src/library/registry';
 import type { ComponentInstance, Project, Wire } from '../../src/model/types';
 import { isValvePortVisible, resolveValveControls } from '../../src/model/valveControls';
 import { buildNetlist } from '../../src/sim/netlist/buildNetlist';
@@ -426,6 +426,130 @@ describe('Fault Detector Coverage', () => {
     expect(snap.components['h_no'].energized).toBe(false);
     expect(snap.components['h_nc'].energized).toBe(true);
     expect(snap.diagnostics).toHaveLength(0);
+  });
+
+  it('activates and deactivates unwired power-side contactor_3p when control contactor_coil shares the same address', () => {
+    const project = makeBaseProject(
+      [
+        // Control circuit (230VAC): Start-Stop self-holding driving contactor_coil KM1
+        { id: 'g_ctrl', type: 'ac_1ph_source', label: 'G1', x: 0, y: 0, rotation: 0, mirrored: false, params: { voltage: 230 } },
+        { id: 's_stop', type: 'push_button_nc', label: 'S0', x: 100, y: 0, rotation: 0, mirrored: false, params: {} },
+        { id: 's_start', type: 'push_button_no', label: 'S1', x: 100, y: 100, rotation: 0, mirrored: false, params: {} },
+        { id: 'k_hold', type: 'contact_no', label: 'K1', x: 180, y: 100, rotation: 0, mirrored: false, params: { targetCoil: 'KM1' } },
+        { id: 'k_coil', type: 'contactor_coil', label: 'KM1', x: 100, y: 200, rotation: 0, mirrored: false, params: { ratedVoltage: 230, currentType: 'AC' } },
+        // Power circuit (400VAC 3-phase): contactor_3p labeled km1 (A1/A2 unwired!) -> motor_3ph
+        { id: 'g_pwr', type: 'ac_3ph_source', label: 'G2', x: 400, y: 0, rotation: 0, mirrored: false, params: { voltage: 400 } },
+        { id: 'k_pwr', type: 'contactor_3p', label: 'km1', x: 400, y: 120, rotation: 0, mirrored: false, params: { ratedVoltage: 230, currentType: 'AC' } },
+        { id: 'm1', type: 'motor_3ph', label: 'M1', x: 400, y: 260, rotation: 0, mirrored: false, params: { ratedVoltage: 400, loadFactor: 1 } },
+      ],
+      [
+        // Control wiring
+        { id: 'w1', domain: 'electric', from: { componentId: 'g_ctrl', portId: 'L' }, to: { componentId: 's_stop', portId: '11' }, waypoints: [] },
+        { id: 'w2', domain: 'electric', from: { componentId: 's_stop', portId: '12' }, to: { componentId: 's_start', portId: '13' }, waypoints: [] },
+        { id: 'w3', domain: 'electric', from: { componentId: 's_stop', portId: '12' }, to: { componentId: 'k_hold', portId: '13' }, waypoints: [] },
+        { id: 'w4', domain: 'electric', from: { componentId: 's_start', portId: '14' }, to: { componentId: 'k_coil', portId: 'A1' }, waypoints: [] },
+        { id: 'w5', domain: 'electric', from: { componentId: 'k_hold', portId: '14' }, to: { componentId: 'k_coil', portId: 'A1' }, waypoints: [] },
+        { id: 'w6', domain: 'electric', from: { componentId: 'k_coil', portId: 'A2' }, to: { componentId: 'g_ctrl', portId: 'N' }, waypoints: [] },
+        // Power wiring (only 1-2, 3-4, 5-6; A1/A2 left unwired)
+        { id: 'wp1', domain: 'electric', from: { componentId: 'g_pwr', portId: 'L1' }, to: { componentId: 'k_pwr', portId: '1' }, waypoints: [] },
+        { id: 'wp2', domain: 'electric', from: { componentId: 'g_pwr', portId: 'L2' }, to: { componentId: 'k_pwr', portId: '3' }, waypoints: [] },
+        { id: 'wp3', domain: 'electric', from: { componentId: 'g_pwr', portId: 'L3' }, to: { componentId: 'k_pwr', portId: '5' }, waypoints: [] },
+        { id: 'wp4', domain: 'electric', from: { componentId: 'k_pwr', portId: '2' }, to: { componentId: 'm1', portId: 'U1' }, waypoints: [] },
+        { id: 'wp5', domain: 'electric', from: { componentId: 'k_pwr', portId: '4' }, to: { componentId: 'm1', portId: 'V1' }, waypoints: [] },
+        { id: 'wp6', domain: 'electric', from: { componentId: 'k_pwr', portId: '6' }, to: { componentId: 'm1', portId: 'W1' }, waypoints: [] },
+      ],
+    );
+
+    const engine = new SimulationEngine(project);
+    let snap = engine.step(20);
+    expect(snap.components['k_coil'].energized).toBe(false);
+    expect(snap.components['k_pwr'].energized).toBe(false);
+    expect(snap.components['m1'].motorRpm).toBe(0);
+
+    // Press Start -> coil KM1 energizes -> power contactor KM1 closes -> 3-phase motor runs
+    engine.setInput({ ...createEmptyInput(), pressedSwitches: { s_start: true } });
+    for (let i = 0; i < 4; i++) snap = engine.step(10);
+    expect(snap.components['k_coil'].energized).toBe(true);
+    expect(snap.components['k_pwr'].energized).toBe(true);
+    expect(snap.components['m1'].motorRpm).toBeGreaterThan(1000);
+
+    // Release Start -> self-hold keeps KM1 & motor running
+    engine.setInput(createEmptyInput());
+    for (let i = 0; i < 4; i++) snap = engine.step(10);
+    expect(snap.components['k_coil'].energized).toBe(true);
+    expect(snap.components['k_pwr'].energized).toBe(true);
+    expect(snap.components['m1'].motorRpm).toBeGreaterThan(1000);
+
+    // Press Stop -> coil KM1 turns off -> power contactor KM1 MUST turn off & motor MUST stop!
+    engine.setInput({ ...createEmptyInput(), pressedSwitches: { s_stop: true } });
+    for (let i = 0; i < 5; i++) snap = engine.step(10);
+    expect(snap.components['k_coil'].energized).toBe(false);
+    expect(snap.components['k_pwr'].energized).toBe(false);
+    expect(snap.components['m1'].motorRpm).toBe(0);
+    expect(snap.diagnostics).toHaveLength(0);
+  });
+
+  it('operates standalone contact_3p (1-6) in power circuit from 24VDC control contactor_coil', () => {
+    const project = makeBaseProject(
+      [
+        { id: 'g_dc', type: 'dc_source', label: 'G1', x: 0, y: 0, rotation: 0, mirrored: false, params: { voltage: 24 } },
+        { id: 'sw', type: 'toggle_switch', label: 'S1', x: 100, y: 0, rotation: 0, mirrored: false, params: { defaultClosed: false } },
+        { id: 'coil', type: 'contactor_coil', label: 'K1', x: 100, y: 120, rotation: 0, mirrored: false, params: { ratedVoltage: 24, currentType: 'DC' } },
+        { id: 'g_3p', type: 'ac_3ph_source', label: 'G2', x: 320, y: 0, rotation: 0, mirrored: false, params: { voltage: 400 } },
+        { id: 'c3p', type: 'contact_3p', label: 'K1_M', x: 320, y: 120, rotation: 0, mirrored: false, params: { targetCoil: 'K1' } },
+        { id: 'm1', type: 'motor_3ph', label: 'M1', x: 320, y: 240, rotation: 0, mirrored: false, params: { ratedVoltage: 400, loadFactor: 1 } },
+      ],
+      [
+        { id: 'w1', domain: 'electric', from: { componentId: 'g_dc', portId: '+' }, to: { componentId: 'sw', portId: '13' }, waypoints: [] },
+        { id: 'w2', domain: 'electric', from: { componentId: 'sw', portId: '14' }, to: { componentId: 'coil', portId: 'A1' }, waypoints: [] },
+        { id: 'w3', domain: 'electric', from: { componentId: 'coil', portId: 'A2' }, to: { componentId: 'g_dc', portId: '-' }, waypoints: [] },
+        { id: 'w4', domain: 'electric', from: { componentId: 'g_3p', portId: 'L1' }, to: { componentId: 'c3p', portId: '1' }, waypoints: [] },
+        { id: 'w5', domain: 'electric', from: { componentId: 'g_3p', portId: 'L2' }, to: { componentId: 'c3p', portId: '3' }, waypoints: [] },
+        { id: 'w6', domain: 'electric', from: { componentId: 'g_3p', portId: 'L3' }, to: { componentId: 'c3p', portId: '5' }, waypoints: [] },
+        { id: 'w7', domain: 'electric', from: { componentId: 'c3p', portId: '2' }, to: { componentId: 'm1', portId: 'U1' }, waypoints: [] },
+        { id: 'w8', domain: 'electric', from: { componentId: 'c3p', portId: '4' }, to: { componentId: 'm1', portId: 'V1' }, waypoints: [] },
+        { id: 'w9', domain: 'electric', from: { componentId: 'c3p', portId: '6' }, to: { componentId: 'm1', portId: 'W1' }, waypoints: [] },
+      ],
+    );
+
+    const engine = new SimulationEngine(project);
+    let snap = engine.step(20);
+    expect(snap.components['m1'].motorRpm).toBe(0);
+
+    engine.setInput({ ...createEmptyInput(), toggledSwitches: { sw: true } });
+    for (let i = 0; i < 4; i++) snap = engine.step(10);
+    expect(snap.components['coil'].energized).toBe(true);
+    expect(snap.components['c3p'].active).toBe(true);
+    expect(snap.components['m1'].motorRpm).toBeGreaterThan(1000);
+
+    engine.setInput({ ...createEmptyInput(), toggledSwitches: { sw: false } });
+    for (let i = 0; i < 4; i++) snap = engine.step(10);
+    expect(snap.components['coil'].energized).toBe(false);
+    expect(snap.components['c3p'].active).toBe(false);
+    expect(snap.components['m1'].motorRpm).toBe(0);
+    expect(snap.diagnostics).toHaveLength(0);
+  });
+
+  it('assigns R1.. addresses to relays and K1.. addresses to contactors independently', () => {
+    const relayCoilDef = getComponentDef('relay_coil')!;
+    const relayDpdtDef = getComponentDef('relay_dpdt')!;
+    const contactorCoilDef = getComponentDef('contactor_coil')!;
+    const contactor3pDef = getComponentDef('contactor_3p')!;
+
+    const existing: ComponentInstance[] = [];
+    const r1Label = generateNextLabel(relayCoilDef, existing);
+    existing.push({ id: 'r1', type: 'relay_coil', label: r1Label, x: 0, y: 0, rotation: 0, mirrored: false, params: buildDefaultParams(relayCoilDef) });
+    const r2Label = generateNextLabel(relayDpdtDef, existing);
+    existing.push({ id: 'r2', type: 'relay_dpdt', label: r2Label, x: 0, y: 100, rotation: 0, mirrored: false, params: buildDefaultParams(relayDpdtDef) });
+
+    const k1Label = generateNextLabel(contactorCoilDef, existing);
+    existing.push({ id: 'k1', type: 'contactor_coil', label: k1Label, x: 100, y: 0, rotation: 0, mirrored: false, params: buildDefaultParams(contactorCoilDef) });
+    const k2Label = generateNextLabel(contactor3pDef, existing);
+
+    expect(r1Label).toBe('R1');
+    expect(r2Label).toBe('R2');
+    expect(k1Label).toBe('K1');
+    expect(k2Label).toBe('K2');
   });
 });
 

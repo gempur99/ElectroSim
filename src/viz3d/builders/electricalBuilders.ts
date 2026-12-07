@@ -865,6 +865,65 @@ export function buildElectricalCutaway(type: string): CutawayAssembly {
       };
     }
 
+    case 'contact_3p': {
+      const box = createCutawayBoxHousing(2.65, 1.65, 1.15, 0.12, palette.housing, palette.cutRim);
+      root.add(box);
+
+      const poleXs = [-0.72, 0, 0.72];
+      const carrierGroup = new THREE.Group();
+      const crossbar = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 0.34), palette.housingLight);
+      crossbar.position.y = 0.28;
+      carrierGroup.add(crossbar);
+
+      const beadTracks: ReturnType<typeof createBeadTrack>[] = [];
+      for (const px of poleXs) {
+        for (const side of [-1, 1]) {
+          const pad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.24), palette.brass);
+          pad.position.set(px, -0.26, side * 0.28);
+          root.add(pad);
+        }
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.72), palette.copper);
+        bridge.position.set(px, 0.08, 0);
+        carrierGroup.add(bridge);
+
+        const stem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.14), palette.housingLight);
+        stem.position.set(px, 0.18, 0);
+        carrierGroup.add(stem);
+
+        beadTracks.push(
+          createBeadTrack(
+            root,
+            5,
+            new THREE.Vector3(px, -0.26, -0.44),
+            new THREE.Vector3(px, -0.26, 0.44),
+            0xfbbf24,
+          ),
+        );
+      }
+      root.add(carrierGroup);
+
+      const spring = new THREE.Mesh(createHelixSpringGeometry(0.14, 0.44, 5, 0.024), palette.spring);
+      spring.position.y = -0.44;
+      root.add(spring);
+
+      const cover = createFrontCover(2.65, 1.65, 0.08, 0.58, palette.coverShell);
+      root.add(cover);
+
+      return {
+        root,
+        palette,
+        update: (dt, elapsed, state) => {
+          updateCoverCutaway(cover, palette.coverShell, state.cutawayOpen, dt);
+          const pull = state.primaryActive ? 1 : 0;
+          carrierGroup.position.y = THREE.MathUtils.damp(carrierGroup.position.y, -pull * 0.28, 12, dt);
+          spring.scale.y = THREE.MathUtils.damp(spring.scale.y, 1 - pull * 0.34, 12, dt);
+          for (const track of beadTracks) {
+            updateBeadTrack(track, state.primaryActive, 1.6, elapsed, dt);
+          }
+        },
+      };
+    }
+
     case 'relay_coil':
     case 'contactor_coil':
     case 'relay_dpdt':

@@ -622,11 +622,45 @@ export const ELECTRICAL_COMPONENTS: ComponentDef[] = [
     },
   },
   {
+    type: 'contact_3p',
+    domain: 'electric',
+    category: 'elec_control',
+    nameKey: 'comp.contact_3p',
+    labelPrefix: 'K',
+    width: 120,
+    height: 80,
+    ports: [
+      { id: '1', label: '1', domain: 'electric', kind: 'power_ac', x: 20, y: 0 },
+      { id: '2', label: '2', domain: 'electric', kind: 'power_ac', x: 20, y: 80 },
+      { id: '3', label: '3', domain: 'electric', kind: 'power_ac', x: 60, y: 0 },
+      { id: '4', label: '4', domain: 'electric', kind: 'power_ac', x: 60, y: 80 },
+      { id: '5', label: '5', domain: 'electric', kind: 'power_ac', x: 100, y: 0 },
+      { id: '6', label: '6', domain: 'electric', kind: 'power_ac', x: 100, y: 80 },
+    ],
+    params: [
+      {
+        key: 'targetCoil',
+        labelKey: 'param.target_coil',
+        type: 'string',
+        defaultValue: 'K1',
+      },
+    ],
+    behavior: {
+      kind: 'linked_contact',
+      targetCoilParam: 'targetCoil',
+      contacts: [
+        { common: '1', no: '2' },
+        { common: '3', no: '4' },
+        { common: '5', no: '6' },
+      ],
+    },
+  },
+  {
     type: 'relay_coil',
     domain: 'electric',
     category: 'elec_control',
     nameKey: 'comp.relay_coil',
-    labelPrefix: 'K',
+    labelPrefix: 'R',
     width: 40,
     height: 80,
     ports: [
@@ -724,7 +758,7 @@ export const ELECTRICAL_COMPONENTS: ComponentDef[] = [
     domain: 'electric',
     category: 'elec_control',
     nameKey: 'comp.relay_dpdt',
-    labelPrefix: 'K',
+    labelPrefix: 'R',
     width: 140,
     height: 80,
     ports: [

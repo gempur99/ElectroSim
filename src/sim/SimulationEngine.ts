@@ -100,6 +100,7 @@ export class SimulationEngine {
     const result: Record<string, boolean> = {};
     const cylinderPosByLabel = new Map<string, number>();
     const coilEnergizedByLabel = new Map<string, boolean>();
+    const normalizeAddr = (raw: string): string => raw.trim().toUpperCase();
 
     for (const comp of this.project.components) {
       const def = getComponentDef(comp.type);
@@ -109,18 +110,21 @@ export class SimulationEngine {
         cylinderPosByLabel.set(comp.label.trim(), st ? st.pistonNorm : 0);
       } else if (def.behavior.kind === 'coil_driven_switch') {
         const st = this.elecStates[comp.id];
-        if (st?.energized) {
-          coilEnergizedByLabel.set(comp.label.trim(), true);
+        const addr = normalizeAddr(comp.label);
+        if (addr && st?.ownCoilEnergized) {
+          coilEnergizedByLabel.set(addr, true);
         }
       } else if (def.behavior.kind === 'timer') {
         const st = this.elecStates[comp.id];
-        if (st?.timerActive) {
-          coilEnergizedByLabel.set(comp.label.trim(), true);
+        const addr = normalizeAddr(comp.label);
+        if (addr && st?.timerActive) {
+          coilEnergizedByLabel.set(addr, true);
         }
       } else if (def.behavior.kind === 'protection') {
         const st = this.elecStates[comp.id];
-        if (st?.tripped) {
-          coilEnergizedByLabel.set(comp.label.trim(), true);
+        const addr = normalizeAddr(comp.label);
+        if (addr && st?.tripped) {
+          coilEnergizedByLabel.set(addr, true);
         }
       }
     }
@@ -130,8 +134,21 @@ export class SimulationEngine {
       if (!def) continue;
 
       if (def.behavior.kind === 'linked_contact') {
-        const target = String(comp.params[def.behavior.targetCoilParam] ?? 'K1').trim();
-        result[comp.id] = Boolean(coilEnergizedByLabel.get(target));
+        const target = normalizeAddr(String(comp.params[def.behavior.targetCoilParam] ?? 'K1'));
+        result[comp.id] = Boolean(target && coilEnergizedByLabel.get(target));
+        continue;
+      }
+
+      if (def.behavior.kind === 'coil_driven_switch' && def.behavior.contacts.length > 0) {
+        const aNet = this.netlist.electricPortToNet[makePortKey(comp.id, def.behavior.coil.a)];
+        const bNet = this.netlist.electricPortToNet[makePortKey(comp.id, def.behavior.coil.b)];
+        const hasCoilWiring =
+          (aNet ? (this.netlist.electricNetWires[aNet]?.length ?? 0) > 0 : false) ||
+          (bNet ? (this.netlist.electricNetWires[bNet]?.length ?? 0) > 0 : false);
+        if (!hasCoilWiring) {
+          const addr = normalizeAddr(comp.label);
+          result[comp.id] = Boolean(addr && coilEnergizedByLabel.get(addr));
+        }
         continue;
       }
 

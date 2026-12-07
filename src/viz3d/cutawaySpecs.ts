@@ -453,6 +453,26 @@ export const CUTAWAY_SPECS: Record<string, CutawaySpec> = {
       { color: '#94a3b8', labelId: 'Pegas Penekan Ke Atas', labelEn: 'Upward Contact Spring' },
     ],
   },
+  contact_3p: {
+    type: 'contact_3p',
+    primaryLabelId: 'Aktifkan Koil Penggerak',
+    primaryLabelEn: 'Energize Driver Coil',
+    summaryId:
+      'Irisan kontak utama 3 kutub (1–2, 3–4, 5–6) memperlihatkan tiga ruang pemadam busur api terisolasi dengan batang pembawa bersama untuk mengalirkan daya 3 fasa ke motor.',
+    summaryEn:
+      'The 3-pole main power contact cutaway (1–2, 3–4, 5–6) shows three isolated arc-chute chambers with a shared insulated carrier bridging 3-phase power to the motor.',
+    idleStateId: 'Koil kontaktor padam; pegas menahan ketiga jembatan kontak daya terbuka.',
+    idleStateEn: 'Contactor coil de-energized; return spring holds all three main power bridges open.',
+    activeStateId:
+      'Saat koil kontaktor bertegangan, pembawa menarik ketiga jembatan tembaga menutup L1–T1, L2–T2, dan L3–T3 serempak.',
+    activeStateEn:
+      'When the contactor coil energizes, the carrier pulls all three copper bridges closed across L1–T1, L2–T2, and L3–T3 simultaneously.',
+    callouts: [
+      { color: '#d97706', labelId: '3 Kutub Daya (1–2, 3–4, 5–6)', labelEn: '3 Power Poles (1–2, 3–4, 5–6)' },
+      { color: '#b45309', labelId: 'Jembatan Tembaga Bergerak', labelEn: 'Moving Copper Bridges' },
+      { color: '#475569', labelId: 'Pembawa Berisolasi Bersama', labelEn: 'Shared Insulated Carrier' },
+    ],
+  },
   relay_coil: {
     type: 'relay_coil',
     primaryLabelId: 'Aliri Koil A1–A2',

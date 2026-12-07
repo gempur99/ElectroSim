@@ -20,7 +20,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircuitCanvas } from './editor/canvas/CircuitCanvas';
 import { InspectorPanel } from './editor/panels/InspectorPanel';
@@ -28,7 +28,10 @@ import { LibraryPanel } from './editor/panels/LibraryPanel';
 import { TemplateModal } from './editor/panels/TemplateModal';
 import { useEditorStore } from './editor/store';
 import { ProjectSchema, type LayerFilter } from './model/types';
-import { CutawayModal } from './viz3d/CutawayModal';
+
+const CutawayModal = lazy(() =>
+  import('./viz3d/CutawayModal').then((m) => ({ default: m.CutawayModal })),
+);
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -503,11 +506,24 @@ export default function App() {
       />
 
       <TemplateModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
-      <CutawayModal
-        open={cutawayOpen}
-        initialType={cutawayInitialType}
-        onClose={() => setCutawayOpen(false)}
-      />
+      {cutawayOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55">
+              <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-700 shadow-lg">
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-sky-600 border-t-transparent" />
+                <span>{t('app.cutaway3d')}...</span>
+              </div>
+            </div>
+          }
+        >
+          <CutawayModal
+            open={cutawayOpen}
+            initialType={cutawayInitialType}
+            onClose={() => setCutawayOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

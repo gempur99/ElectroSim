@@ -28,6 +28,10 @@ export const enTranslations = {
     mirror: 'Mirror',
     duplicate: 'Duplicate',
     delete: 'Delete',
+    hideLeftPanel: 'Hide Left Panel (Components)',
+    showLeftPanel: 'Show Left Panel (Components)',
+    hideRightPanel: 'Hide Right Panel (Properties)',
+    showRightPanel: 'Show Right Panel (Properties)',
   },
   tabs: {
     library: 'Components',
@@ -58,6 +62,7 @@ export const enTranslations = {
     e_stop: 'Emergency Stop (NC)',
     push_button_no: 'Push Button NO',
     push_button_nc: 'Push Button NC',
+    push_button_no_nc: 'Push Button NO + NC (1NO+1NC)',
     toggle_switch: 'Toggle Switch',
     limit_switch_no: 'Limit Switch NO',
     limit_switch_nc: 'Limit Switch NC',

@@ -272,6 +272,28 @@ export const CUTAWAY_SPECS: Record<string, CutawaySpec> = {
       { color: '#d97706', labelId: 'Jembatan Kontak NC 11–12', labelEn: 'NC Bridge 11–12' },
     ],
   },
+  push_button_no_nc: {
+    type: 'push_button_no_nc',
+    primaryLabelId: 'Tekan Push Button (NO + NC)',
+    primaryLabelEn: 'Press Push Button (NO + NC)',
+    summaryId:
+      'Irisan Push Button 1NO + 1NC menampilkan satu poros plunger dengan dua jembatan kontak bertingkat: kontak NC (21–22) di atas yang tertutup normal dan kontak NO (13–14) di bawah yang terbuka normal.',
+    summaryEn:
+      'The 1NO + 1NC push button cutaway shows a single plunger shaft carrying two stacked copper contact bridges: upper NC contacts (21–22) closed at rest and lower NO contacts (13–14) open at rest.',
+    idleStateId:
+      'Tombol bebas: jembatan atas menutup kontak NC 21–22 (arus hijau mengalir), sedangkan kontak NO 13–14 di bawah terbuka.',
+    idleStateEn:
+      'Released: upper bridge holds NC 21–22 closed (green current conducts) while lower NO 13–14 stays open.',
+    activeStateId:
+      'Menekan tombol menurunkan poros: kontak NC 21–22 langsung terputus dan kontak NO 13–14 menutup secara bersamaan (kuning).',
+    activeStateEn:
+      'Pressing drives the shaft down: NC 21–22 breaks open first and NO 13–14 closes (amber current) simultaneously.',
+    callouts: [
+      { color: '#34d399', labelId: 'Jembatan Kontak NC Atas (21–22)', labelEn: 'Upper NC Bridge (21–22)' },
+      { color: '#fbbf24', labelId: 'Jembatan Kontak NO Bawah (13–14)', labelEn: 'Lower NO Bridge (13–14)' },
+      { color: '#94a3b8', labelId: 'Poros Plunger & Pegas Pengembali', labelEn: 'Plunger Shaft & Return Spring' },
+    ],
+  },
   toggle_switch: {
     type: 'toggle_switch',
     primaryLabelId: 'Balikkan Tuas Sakelar',

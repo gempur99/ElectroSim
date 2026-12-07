@@ -28,6 +28,10 @@ export const idTranslations = {
     mirror: 'Cermin',
     duplicate: 'Duplikat',
     delete: 'Hapus',
+    hideLeftPanel: 'Sembunyikan Panel Kiri (Komponen)',
+    showLeftPanel: 'Tampilkan Panel Kiri (Komponen)',
+    hideRightPanel: 'Sembunyikan Panel Kanan (Properti)',
+    showRightPanel: 'Tampilkan Panel Kanan (Properti)',
   },
   tabs: {
     library: 'Komponen',
@@ -58,6 +62,7 @@ export const idTranslations = {
     e_stop: 'Emergency Stop (NC)',
     push_button_no: 'Push Button NO',
     push_button_nc: 'Push Button NC',
+    push_button_no_nc: 'Push Button NO + NC (1NO+1NC)',
     toggle_switch: 'Sakelar Toggle',
     limit_switch_no: 'Limit Switch NO',
     limit_switch_nc: 'Limit Switch NC',

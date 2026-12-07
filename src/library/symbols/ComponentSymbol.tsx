@@ -503,6 +503,59 @@ export function ComponentSymbol({ def, instance, runtime }: SymbolProps) {
         );
       }
 
+      case 'push_button_no_nc': {
+        // IEC dual-contact pushbutton: NO (13-14) at x=40 + NC (21-22) at x=80 driven by one C-cap actuator
+        const pressed = closed;
+        const ncClosed = !pressed;
+        const cStroke = faulted ? '#dc2626' : pressed ? '#d97706' : '#0f172a';
+        return (
+          <g>
+            <rect x={0} y={8} width={w} height={h - 16} fill="transparent" />
+            <g transform={pressed ? 'translate(3, 0)' : undefined}>
+              <path
+                d="M 16 32 L 10 32 L 10 48 L 16 48"
+                fill="none"
+                stroke={cStroke}
+                strokeWidth={1.8}
+                strokeLinecap="square"
+              />
+              <line
+                x1={10}
+                y1={40}
+                x2={ncClosed ? 84 : 85}
+                y2={40}
+                stroke={cStroke}
+                strokeWidth={1.4}
+                strokeDasharray="3 2"
+              />
+            </g>
+            {/* Left IEC NO contact (13-14) at x = 40 */}
+            <line x1={40} y1={12} x2={40} y2={26} stroke={cStroke} strokeWidth={1.8} />
+            <line x1={40} y1={54} x2={40} y2={68} stroke={cStroke} strokeWidth={1.8} />
+            <line
+              x1={40}
+              y1={54}
+              x2={pressed ? 40 : 30}
+              y2={pressed ? 26 : 27}
+              stroke={cStroke}
+              strokeWidth={2}
+            />
+            {/* Right IEC NC contact (21-22) at x = 80 */}
+            <line x1={80} y1={12} x2={80} y2={26} stroke={cStroke} strokeWidth={1.8} />
+            <line x1={80} y1={26} x2={90} y2={26} stroke={cStroke} strokeWidth={1.8} />
+            <line x1={80} y1={54} x2={80} y2={68} stroke={cStroke} strokeWidth={1.8} />
+            <line
+              x1={80}
+              y1={54}
+              x2={ncClosed ? 88 : 94}
+              y2={ncClosed ? 24 : 30}
+              stroke={cStroke}
+              strokeWidth={2}
+            />
+          </g>
+        );
+      }
+
       case 'toggle_switch': {
         const isClosed = closed;
         const cStroke = faulted ? '#dc2626' : isClosed ? '#d97706' : '#0f172a';

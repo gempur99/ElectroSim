@@ -338,6 +338,30 @@ export const ELECTRICAL_COMPONENTS: ComponentDef[] = [
     },
   },
   {
+    type: 'push_button_no_nc',
+    domain: 'electric',
+    category: 'elec_switches',
+    nameKey: 'comp.push_button_no_nc',
+    labelPrefix: 'S',
+    width: 100,
+    height: 80,
+    ports: [
+      { id: '13', label: '13', domain: 'electric', kind: 'contact', x: 40, y: 0 },
+      { id: '14', label: '14', domain: 'electric', kind: 'contact', x: 40, y: 80 },
+      { id: '21', label: '21', domain: 'electric', kind: 'contact', x: 80, y: 0 },
+      { id: '22', label: '22', domain: 'electric', kind: 'contact', x: 80, y: 80 },
+    ],
+    params: [],
+    behavior: {
+      kind: 'manual_switch',
+      contacts: [
+        { common: '13', no: '14' },
+        { common: '21', nc: '22' },
+      ],
+      momentary: true,
+    },
+  },
+  {
     type: 'toggle_switch',
     domain: 'electric',
     category: 'elec_switches',

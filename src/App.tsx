@@ -1,10 +1,16 @@
 import {
   Box,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Eraser,
   Gauge,
   Grid,
   MousePointer,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Redo2,
@@ -29,6 +35,8 @@ export default function App() {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [cutawayOpen, setCutawayOpen] = useState(false);
   const [cutawayInitialType, setCutawayInitialType] = useState<string | undefined>(undefined);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
+  const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -240,8 +248,31 @@ export default function App() {
       </header>
 
       {/* WORKSPACE TOOLBAR */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 text-xs">
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 text-xs">
         <div className="flex items-center gap-1.5">
+          {/* Toggle Left Panel */}
+          <button
+            type="button"
+            onClick={() => setLeftPanelOpen((v) => !v)}
+            aria-pressed={leftPanelOpen}
+            aria-label={leftPanelOpen ? t('app.hideLeftPanel') : t('app.showLeftPanel')}
+            title={leftPanelOpen ? t('app.hideLeftPanel') : t('app.showLeftPanel')}
+            className={`flex items-center gap-1 rounded border px-2 py-1 font-medium whitespace-nowrap transition-colors ${
+              leftPanelOpen
+                ? 'border-sky-600 bg-sky-50 text-sky-800'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            {leftPanelOpen ? (
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            ) : (
+              <PanelLeftOpen className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden md:inline">{t('tabs.library')}</span>
+          </button>
+
+          <div className="mx-1 h-4 w-px bg-slate-200" />
+
           {/* Simulation Transport */}
           <button
             type="button"
@@ -387,19 +418,74 @@ export default function App() {
           >
             <Eraser className="h-3.5 w-3.5" />
           </button>
+
+          <div className="mx-1 h-4 w-px bg-slate-200" />
+
+          {/* Toggle Right Panel */}
+          <button
+            type="button"
+            onClick={() => setRightPanelOpen((v) => !v)}
+            aria-pressed={rightPanelOpen}
+            aria-label={rightPanelOpen ? t('app.hideRightPanel') : t('app.showRightPanel')}
+            title={rightPanelOpen ? t('app.hideRightPanel') : t('app.showRightPanel')}
+            className={`flex items-center gap-1 rounded border px-2 py-1 font-medium whitespace-nowrap transition-colors ${
+              rightPanelOpen
+                ? 'border-sky-600 bg-sky-50 text-sky-800'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            {rightPanelOpen ? (
+              <PanelRightClose className="h-3.5 w-3.5" />
+            ) : (
+              <PanelRightOpen className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden md:inline">{t('tabs.properties')}</span>
+          </button>
         </div>
       </div>
 
       {/* MAIN 3-PANE WORKSPACE */}
       <main className="relative flex flex-1 overflow-hidden">
-        <LibraryPanel />
-        <CircuitCanvas svgRef={svgRef} />
-        <InspectorPanel
-          onOpenCutaway3D={(type) => {
-            setCutawayInitialType(type);
-            setCutawayOpen(true);
-          }}
-        />
+        <div className={leftPanelOpen ? 'flex h-full shrink-0' : 'hidden'}>
+          <LibraryPanel />
+        </div>
+        <div className="relative flex flex-1 overflow-hidden">
+          <CircuitCanvas svgRef={svgRef} />
+          <button
+            type="button"
+            onClick={() => setLeftPanelOpen((v) => !v)}
+            aria-label={leftPanelOpen ? t('app.hideLeftPanel') : t('app.showLeftPanel')}
+            title={leftPanelOpen ? t('app.hideLeftPanel') : t('app.showLeftPanel')}
+            className="absolute top-1/2 left-0 z-20 flex h-12 w-5 -translate-y-1/2 items-center justify-center rounded-r-md border border-l-0 border-slate-200 bg-white/95 text-slate-600 shadow-xs transition-colors hover:bg-sky-50 hover:text-sky-700"
+          >
+            {leftPanelOpen ? (
+              <ChevronLeft className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRightPanelOpen((v) => !v)}
+            aria-label={rightPanelOpen ? t('app.hideRightPanel') : t('app.showRightPanel')}
+            title={rightPanelOpen ? t('app.hideRightPanel') : t('app.showRightPanel')}
+            className="absolute top-1/2 right-0 z-20 flex h-12 w-5 -translate-y-1/2 items-center justify-center rounded-l-md border border-r-0 border-slate-200 bg-white/95 text-slate-600 shadow-xs transition-colors hover:bg-sky-50 hover:text-sky-700"
+          >
+            {rightPanelOpen ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronLeft className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+        <div className={rightPanelOpen ? 'flex h-full shrink-0' : 'hidden'}>
+          <InspectorPanel
+            onOpenCutaway3D={(type) => {
+              setCutawayInitialType(type);
+              setCutawayOpen(true);
+            }}
+          />
+        </div>
 
         {toastMessageKey && (
           <div className="pointer-events-none absolute top-4 left-1/2 z-40 -translate-x-1/2 rounded-md border border-red-300 bg-red-50 px-4 py-2 text-xs font-medium text-red-900 shadow-sm">

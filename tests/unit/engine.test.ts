@@ -387,6 +387,46 @@ describe('Fault Detector Coverage', () => {
     expect(snap.components['v43'].spoolPosition).toBe(0);
     expect(snap.components['a2'].pistonNorm).toBeLessThan(midPos);
   });
+
+  it('switches NO (13-14) and NC (21-22) simultaneously on push_button_no_nc', () => {
+    const project = makeBaseProject(
+      [
+        { id: 'g1', type: 'dc_source', label: 'G1', x: 0, y: 0, rotation: 0, mirrored: false, params: { voltage: 24 } },
+        { id: 'pb', type: 'push_button_no_nc', label: 'S1', x: 100, y: 80, rotation: 0, mirrored: false, params: {} },
+        { id: 'h_no', type: 'indicator_lamp', label: 'H1', x: 100, y: 200, rotation: 0, mirrored: false, params: { ratedVoltage: 24 } },
+        { id: 'h_nc', type: 'indicator_lamp', label: 'H2', x: 180, y: 200, rotation: 0, mirrored: false, params: { ratedVoltage: 24 } },
+      ],
+      [
+        { id: 'w1', domain: 'electric', from: { componentId: 'g1', portId: '+' }, to: { componentId: 'pb', portId: '13' }, waypoints: [] },
+        { id: 'w2', domain: 'electric', from: { componentId: 'pb', portId: '14' }, to: { componentId: 'h_no', portId: 'X1' }, waypoints: [] },
+        { id: 'w3', domain: 'electric', from: { componentId: 'h_no', portId: 'X2' }, to: { componentId: 'g1', portId: '-' }, waypoints: [] },
+        { id: 'w4', domain: 'electric', from: { componentId: 'g1', portId: '+' }, to: { componentId: 'pb', portId: '21' }, waypoints: [] },
+        { id: 'w5', domain: 'electric', from: { componentId: 'pb', portId: '22' }, to: { componentId: 'h_nc', portId: 'X1' }, waypoints: [] },
+        { id: 'w6', domain: 'electric', from: { componentId: 'h_nc', portId: 'X2' }, to: { componentId: 'g1', portId: '-' }, waypoints: [] },
+      ],
+    );
+    const engine = new SimulationEngine(project);
+    let snap = engine.step(20);
+    // Released: NO open (H1 off), NC closed (H2 on)
+    expect(snap.components['pb'].closed).toBe(false);
+    expect(snap.components['h_no'].energized).toBe(false);
+    expect(snap.components['h_nc'].energized).toBe(true);
+
+    // Pressed: NO closes (H1 on), NC opens (H2 off)
+    engine.setInput({ ...createEmptyInput(), pressedSwitches: { pb: true } });
+    snap = engine.step(20);
+    expect(snap.components['pb'].closed).toBe(true);
+    expect(snap.components['h_no'].energized).toBe(true);
+    expect(snap.components['h_nc'].energized).toBe(false);
+
+    // Released again: springs back to rest
+    engine.setInput(createEmptyInput());
+    snap = engine.step(20);
+    expect(snap.components['pb'].closed).toBe(false);
+    expect(snap.components['h_no'].energized).toBe(false);
+    expect(snap.components['h_nc'].energized).toBe(true);
+    expect(snap.diagnostics).toHaveLength(0);
+  });
 });
 
 describe('1000-Circuit Fuzz Test (Stability & No Crash/NaN)', () => {

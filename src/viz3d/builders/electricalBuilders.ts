@@ -455,6 +455,98 @@ export function buildElectricalCutaway(type: string): CutawayAssembly {
       };
     }
 
+    case 'push_button_no_nc': {
+      const box = createCutawayBoxHousing(1.65, 1.85, 1.0, 0.12, palette.housing, palette.cutRim);
+      box.position.y = -0.22;
+      root.add(box);
+
+      const actuatorGroup = new THREE.Group();
+      const head = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.36, 0.24, 24),
+        palette.blueInsulation,
+      );
+      head.position.y = 0.96;
+      actuatorGroup.add(head);
+
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.1, 1.4, 16),
+        palette.stainless,
+      );
+      shaft.position.y = 0.22;
+      actuatorGroup.add(shaft);
+
+      // Upper moving bridge for NC contact (21-22): rests flush UP against upper pads at y=0.22
+      const ncBridge = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.075, 0.2), palette.brass);
+      ncBridge.position.y = 0.18;
+      actuatorGroup.add(ncBridge);
+
+      // Lower moving bridge for NO contact (13-14): sits above lower pads at rest, presses down onto -0.52
+      const noBridge = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.075, 0.2), palette.brass);
+      noBridge.position.y = -0.26;
+      actuatorGroup.add(noBridge);
+      root.add(actuatorGroup);
+
+      // Upper stationary NC pads (21-22)
+      const ncPadL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.22), palette.silver);
+      ncPadL.position.set(-0.36, 0.24, 0);
+      root.add(ncPadL);
+      const ncPadR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.22), palette.silver);
+      ncPadR.position.set(0.36, 0.24, 0);
+      root.add(ncPadR);
+
+      // Lower stationary NO pads (13-14)
+      const noPadL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.22), palette.silver);
+      noPadL.position.set(-0.36, -0.54, 0);
+      root.add(noPadL);
+      const noPadR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.22), palette.silver);
+      noPadR.position.set(0.36, -0.54, 0);
+      root.add(noPadR);
+
+      const spring = new THREE.Mesh(
+        createHelixSpringGeometry(0.2, 0.44, 5, 0.025),
+        palette.spring,
+      );
+      spring.position.y = -0.82;
+      root.add(spring);
+
+      const ncBeads = createBeadTrack(
+        root,
+        5,
+        new THREE.Vector3(-0.74, 0.24, 0.16),
+        new THREE.Vector3(0.74, 0.24, 0.16),
+        0x34d399,
+      );
+      const noBeads = createBeadTrack(
+        root,
+        5,
+        new THREE.Vector3(-0.74, -0.54, 0.16),
+        new THREE.Vector3(0.74, -0.54, 0.16),
+        0xfbbf24,
+      );
+      const cover = createFrontCover(1.65, 1.85, 0.08, 0.5, palette.coverShell);
+      cover.position.y = -0.22;
+      cover.userData.baseY = -0.22;
+      root.add(cover);
+
+      return {
+        root,
+        palette,
+        update: (dt, elapsed, state) => {
+          updateCoverCutaway(cover, palette.coverShell, state.cutawayOpen, dt);
+          const pressed = state.primaryActive ? 1 : 0;
+          actuatorGroup.position.y = THREE.MathUtils.damp(
+            actuatorGroup.position.y,
+            -pressed * 0.24,
+            12,
+            dt,
+          );
+          spring.scale.y = THREE.MathUtils.damp(spring.scale.y, 1 - pressed * 0.32, 12, dt);
+          updateBeadTrack(ncBeads, !state.primaryActive, 1.5, elapsed, dt);
+          updateBeadTrack(noBeads, state.primaryActive, 1.5, elapsed, dt);
+        },
+      };
+    }
+
     case 'toggle_switch': {
       const box = createCutawayBoxHousing(1.55, 1.45, 0.95, 0.12, palette.housing, palette.cutRim);
       root.add(box);

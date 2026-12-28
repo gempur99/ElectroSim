@@ -13,6 +13,8 @@ import {
   createHelixSpringGeometry,
   createMaterialPalette,
 } from '../materials3d';
+import { buildContactorMc9b } from './contactorMc9bBuilder';
+import { buildRelayDpdt } from './relayDpdtBuilder';
 
 function addScrewTerminal(
   parent: THREE.Group,
@@ -30,6 +32,13 @@ function addScrewTerminal(
 }
 
 export function buildElectricalCutaway(type: string): CutawayAssembly {
+  if (type === 'contactor_3p') {
+    return buildContactorMc9b();
+  }
+  if (type === 'relay_dpdt') {
+    return buildRelayDpdt();
+  }
+
   const root = new THREE.Group();
   const palette = createMaterialPalette();
 

@@ -325,9 +325,19 @@ export function createGroundShadowTexture(): THREE.CanvasTexture {
 export function disposeObject3D(root: THREE.Object3D): void {
   const disposedGeometries = new Set<THREE.BufferGeometry>();
   const disposedMaterials = new Set<THREE.Material>();
+  const disposedTextures = new Set<THREE.Texture>();
+  const textureKeys = [
+    'map',
+    'bumpMap',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'emissiveMap',
+    'aoMap',
+  ] as const;
 
   root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
+    if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line || obj instanceof THREE.LineSegments) {
       if (obj.geometry && !disposedGeometries.has(obj.geometry)) {
         disposedGeometries.add(obj.geometry);
         obj.geometry.dispose();
@@ -336,6 +346,14 @@ export function disposeObject3D(root: THREE.Object3D): void {
       for (const mat of mats) {
         if (mat && !disposedMaterials.has(mat)) {
           disposedMaterials.add(mat);
+          const rec = mat as unknown as Record<string, unknown>;
+          for (const key of textureKeys) {
+            const tex = rec[key];
+            if (tex instanceof THREE.Texture && !disposedTextures.has(tex)) {
+              disposedTextures.add(tex);
+              tex.dispose();
+            }
+          }
           mat.dispose();
         }
       }

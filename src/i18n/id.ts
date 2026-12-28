@@ -32,6 +32,10 @@ export const idTranslations = {
     showLeftPanel: 'Tampilkan Panel Kiri (Komponen)',
     hideRightPanel: 'Sembunyikan Panel Kanan (Properti)',
     showRightPanel: 'Tampilkan Panel Kanan (Properti)',
+    darkMode: 'Mode Malam',
+    lightMode: 'Mode Terang',
+    menu: 'Menu',
+    close: 'Tutup',
   },
   tabs: {
     library: 'Komponen',

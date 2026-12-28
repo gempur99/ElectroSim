@@ -517,42 +517,52 @@ export const CUTAWAY_SPECS: Record<string, CutawaySpec> = {
   },
   relay_dpdt: {
     type: 'relay_dpdt',
-    primaryLabelId: 'Aliri Koil Relay DPDT',
-    primaryLabelEn: 'Energize DPDT Relay',
+    primaryLabelId: 'Aliri Koil Relay 24V DC',
+    primaryLabelEn: 'Energize 24V DC Relay Coil',
     summaryId:
-      'Irisan relay DPDT memperlihatkan koil A1–A2 dan dua set kontak tukar lengkap: terminal atas adalah kontak NC (11–12 & 21–22) dan terminal bawah adalah kontak NO (11–14 & 21–24).',
+      'Bedah 3D realistis relay DC DPDT (2C): geser tuas Irisan / Exploded untuk memisahkan Penutup Transparan berlabel skema 24VDC, Armature & Pegas Kontak, Pegas Pengembali, Kontak NC (atas) & NO (bawah) 2 kutub, Koil tembaga & Inti Magnet bentuk-U, hingga Base Soket rel DIN dengan terminal sekrup.',
     summaryEn:
-      'The DPDT relay cutaway exposes the A1–A2 coil and two full changeover poles: upper stationary NC contacts (12 & 22) and lower stationary NO contacts (14 & 24).',
-    idleStateId: 'Koil mati: pegas menekan kedua jembatan ke kontak NC atas (hijau, 11–12 & 21–22) sementara NO bawah terbuka.',
-    idleStateEn: 'Coil off: springs press both bridges against upper NC pads (green, 11–12 & 21–22) while lower NO pads stay open.',
+      'Realistic 3D exploded view of a 24V DC DPDT relay: slide the Section control to separate the clear polycarbonate cover with 24VDC schematic, brushed-steel armature & leaf springs, helical return spring, 2-pole upper NC & lower NO contacts, wound copper coil & U-yoke core, and DIN-rail screw socket base.',
+    idleStateId:
+      'Koil mati: pegas pengembali menahan armature miring ke atas sehingga kedua bilah kontak menekan terminal NC atas (hijau, 11–12 & 21–22), sementara NO bawah terbuka.',
+    idleStateEn:
+      'Coil off: return spring holds the armature tilted up so both leaf blades press flush against upper NC pads (green, 11–12 & 21–22) while lower NO pads stay open.',
     activeStateId:
-      'Jangkar menarik jembatan lepas dari NC atas (memutus 11–12 & 21–22) lalu menempel kuat ke NO bawah (menghubungkan 11–14 & 21–24, kuning).',
+      'Koil 24V DC menarik armature menempel ke inti magnet: kedua bilah kontak terangkat dari NC atas lalu menutup rapat ke NO bawah (kuning, 11–14 & 21–24).',
     activeStateEn:
-      'Armature pulls both bridges off upper NC pads and clamps them onto lower NO pads (amber, 11–14 & 21–24).',
+      '24V DC coil pulls the armature flush onto the magnetic pole: both blades lift off upper NC pads and snap closed onto lower NO pads (amber, 11–14 & 21–24).',
     callouts: [
-      { color: '#34d399', labelId: 'Kontak NC Atas (11–12, 21–22)', labelEn: 'Upper NC Contacts (11–12, 21–22)' },
-      { color: '#fbbf24', labelId: 'Kontak NO Bawah (11–14, 21–24)', labelEn: 'Lower NO Contacts (11–14, 21–24)' },
-      { color: '#b45309', labelId: 'Kumparan Koil A1–A2', labelEn: 'A1–A2 Coil' },
+      { color: '#cbd5e1', labelId: 'Penutup Transparan & Skema 24VDC', labelEn: 'Transparent Cover & 24VDC Diagram' },
+      { color: '#94a3b8', labelId: 'Armature & Pegas Kontak (COM)', labelEn: 'Armature & Moving Leaf Springs' },
+      { color: '#e2e8f0', labelId: 'Pegas Pengembali & Pin Pemandu', labelEn: 'Return Spring & Guide Pin' },
+      { color: '#34d399', labelId: 'Kontak NC Atas (12, 22) & NO Bawah (14, 24)', labelEn: 'Upper NC (12, 22) & Lower NO (14, 24)' },
+      { color: '#c85b18', labelId: 'Koil Tembaga 24V DC & Inti Magnet U', labelEn: '24V DC Copper Coil & U-Yoke Core' },
+      { color: '#d4a448', labelId: 'Base / Soket DIN-Rail & Terminal Sekrup', labelEn: 'DIN-Rail Socket Base & Screw Terminals' },
     ],
   },
   contactor_3p: {
     type: 'contactor_3p',
-    primaryLabelId: 'Aliri Koil Kontaktor 3 Kutub',
-    primaryLabelEn: 'Energize 3-Pole Contactor',
+    primaryLabelId: 'Aliri Koil 220V AC (A1–A2)',
+    primaryLabelEn: 'Energize 220V AC Coil (A1–A2)',
     summaryId:
-      'Irisan kontaktor 3 kutub memperlihatkan 3 kontak daya NO (L1–T1, L2–T2, L3–T3) di kiri serta blok kontak bantu terpadu di kanan berisi NC (21–22, atas) dan NO (13–14, bawah).',
+      'Bedah 3D realistis kontaktor magnetik 3 fasa tipe MC-9b: geser tuas Irisan / Exploded untuk memisahkan Cover Depan, Terminal Cover & Klem Baut atas/bawah, Modul Kontak Utama (3 Pole) + Aktuator Oranye + Bantu NO/NC, Koil Tembaga & Inti E-I, hingga Body Belakang berlabel spesifikasi.',
     summaryEn:
-      'The 3-pole contactor cutaway shows 3 main NO power poles (left) plus an integrated right auxiliary block with both NC (21–22, upper) and NO (13–14, lower).',
-    idleStateId: 'Pegas mengangkat crossbar: 3 kontak daya NO & bantu 13–14 terbuka, sedangkan kontak bantu NC 21–22 (kanan atas, hijau) tertutup normal.',
-    idleStateEn: 'Springs lift the crossbar: 3 main NO poles & 13–14 aux stay open while aux NC 21–22 (top right, green) conducts normally.',
+      'Realistic 3D exploded view of an MC-9b 3-phase magnetic contactor: slide the Section control to separate the front faceplate, top/bottom terminal shrouds & saddle clamps, 3-pole main contacts + orange H-actuator + aux NO/NC, wound copper coil & laminated E-core, and DIN-rail rear body.',
+    idleStateId:
+      'Pegas menahan pembawa kontak & indikator oranye di depan: 3 kutub daya NO (L1–T1, L2–T2, L3–T3) dan bantu NO (43–44) terbuka, sedangkan bantu NC (31–32, hijau) tertutup normal.',
+    idleStateEn:
+      'Return springs push the carrier and orange H-flag forward: 3 main NO poles and aux NO (43–44) remain open while aux NC (31–32, green) stays closed.',
     activeStateId:
-      'Koil menarik crossbar turun: 3 kutub daya NO dan bantu 13–14 menutup rapat (kuning), sedangkan bantu NC 21–22 langsung TERBUKA.',
+      'Koil 220V AC menarik inti E-I dan indikator oranye masuk ke dalam: 3 kutub daya utama & bantu NO (43–44, kuning) menutup rapat, sementara bantu NC (31–32) langsung terbuka.',
     activeStateEn:
-      'Coil pulls the crossbar down: 3 power poles & 13–14 aux clamp shut (amber) while aux NC 21–22 OPENS simultaneously.',
+      '220V AC coil pulls the armature and orange H-flag inward: 3 main poles and aux NO (43–44, amber) snap closed while aux NC (31–32) opens.',
     callouts: [
-      { color: '#fbbf24', labelId: '3× Daya NO + Bantu NO (13–14)', labelEn: '3× Power NO + Aux NO (13–14)' },
-      { color: '#34d399', labelId: 'Kontak Bantu NC (21–22, Kanan Atas)', labelEn: 'Aux NC Contact (21–22, Top Right)' },
-      { color: '#b45309', labelId: 'Koil & Inti E-I Bawah', labelEn: 'Lower Coil & E-I Core' },
+      { color: '#e2e8f0', labelId: 'Cover Depan & Terminal Cover (4 Lubang)', labelEn: 'Front Panel & Terminal Covers' },
+      { color: '#f97316', labelId: 'Sistem Aktuator / Indikator Oranye', labelEn: 'Orange H-Shape Actuator' },
+      { color: '#c97b36', labelId: 'Kontak Utama 3 Pole (L1–T1, L2–T2, L3–T3)', labelEn: '3-Pole Main Contacts' },
+      { color: '#34d399', labelId: 'Kontak Bantu NC (31–32) & NO (43–44)', labelEn: 'Aux NC (31–32) & NO (43–44)' },
+      { color: '#c85b18', labelId: 'Koil Tembaga 220V AC & Inti E-I Laminasi', labelEn: '220V AC Coil & Laminated E-Core' },
+      { color: '#3b424c', labelId: 'Body Belakang, Klip DIN & Nameplate MC-9b', labelEn: 'Rear Housing, DIN Clip & Nameplate' },
     ],
   },
   timer_ton: {

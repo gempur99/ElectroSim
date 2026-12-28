@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -10,8 +12,86 @@
   body,
   #root {
     height: 100%;
+    height: 100dvh;
+    overflow: hidden;
     font-family: var(--font-sans);
   }
+
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Crisp dark CAD drafting remap for IEC/ISO SVG schematic ink while keeping signal colors intact */
+.dark .circuit-symbol-layer [stroke="#0f172a"],
+.dark .circuit-symbol-layer [stroke="#1e293b"],
+.dark .circuit-symbol-layer [stroke="#334155"] {
+  stroke: #e2e8f0;
+}
+
+.dark .circuit-symbol-layer [stroke="#475569"],
+.dark .circuit-symbol-layer [stroke="#64748b"] {
+  stroke: #94a3b8;
+}
+
+.dark .circuit-symbol-layer [fill="#0f172a"],
+.dark .circuit-symbol-layer [fill="#1e293b"],
+.dark .circuit-symbol-layer [fill="#334155"] {
+  fill: #e2e8f0;
+}
+
+.dark .circuit-symbol-layer [fill="#475569"],
+.dark .circuit-symbol-layer [fill="#64748b"] {
+  fill: #94a3b8;
+}
+
+.dark .circuit-symbol-layer [fill="#ffffff"] {
+  fill: #1e293b;
+}
+
+.dark .circuit-symbol-layer [fill="#f8fafc"],
+.dark .circuit-symbol-layer [fill="#f1f5f9"] {
+  fill: #0f172a;
+}
+
+.dark .circuit-symbol-layer [fill="#e0f2fe"] {
+  fill: #0c4a6e;
+}
+
+.dark .circuit-symbol-layer [fill="#fde68a"] {
+  fill: #78350f;
+}
+
+.dark .circuit-symbol-layer [fill="#0369a1"] {
+  fill: #7dd3fc;
+}
+
+/* Dark mode scrollbar polish */
+.dark ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
 }
 
 @keyframes flow-dash {

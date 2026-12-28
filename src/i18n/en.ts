@@ -32,6 +32,10 @@ export const enTranslations = {
     showLeftPanel: 'Show Left Panel (Components)',
     hideRightPanel: 'Hide Right Panel (Properties)',
     showRightPanel: 'Show Right Panel (Properties)',
+    darkMode: 'Dark Mode',
+    lightMode: 'Light Mode',
+    menu: 'Menu',
+    close: 'Close',
   },
   tabs: {
     library: 'Components',

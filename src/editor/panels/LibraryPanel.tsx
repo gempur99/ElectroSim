@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ALL_COMPONENTS } from '../../library/registry';
@@ -17,7 +17,12 @@ const CATEGORY_ORDER: ComponentCategory[] = [
   'pneu_actuators',
 ];
 
-export function LibraryPanel() {
+interface LibraryPanelProps {
+  onClose?: () => void;
+  onAddComponent?: (type: string) => void;
+}
+
+export function LibraryPanel({ onClose, onAddComponent }: LibraryPanelProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [domainTab, setDomainTab] = useState<'all' | 'electric' | 'pneumatic'>('all');
@@ -47,21 +52,45 @@ export function LibraryPanel() {
     e.dataTransfer.effectAllowed = 'copy';
   };
 
+  const handleClickAdd = (type: string) => {
+    if (onAddComponent) {
+      onAddComponent(type);
+    } else {
+      addComponent(type, 260, 220);
+    }
+  };
+
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
-      <div className="border-b border-slate-200 p-3">
+    <aside className="flex h-full w-[min(85vw,18rem)] shrink-0 flex-col border-r border-slate-200 bg-white transition-colors lg:w-56 xl:w-64 dark:border-slate-800 dark:bg-slate-900">
+      {onClose && (
+        <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+            {t('tabs.library')}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('app.close')}
+            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <div className="border-b border-slate-200 p-3 dark:border-slate-800">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400" />
+          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('editor.searchComponents')}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
           />
         </div>
 
-        <div className="mt-2.5 flex items-center gap-1 rounded-md bg-slate-100 p-0.5">
+        <div className="mt-2.5 flex items-center gap-1 rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
           {(['all', 'electric', 'pneumatic'] as const).map((tab) => (
             <button
               key={tab}
@@ -69,8 +98,8 @@ export function LibraryPanel() {
               onClick={() => setDomainTab(tab)}
               className={`flex-1 rounded px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                 domainTab === tab
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
               {tab === 'all'
@@ -89,7 +118,7 @@ export function LibraryPanel() {
           if (items.length === 0) return null;
           return (
             <section key={cat}>
-              <h3 className="mb-1.5 text-xs font-semibold text-slate-500">
+              <h3 className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {t(`categories.${cat}`)}
               </h3>
               <div className="grid grid-cols-1 gap-1">
@@ -101,13 +130,15 @@ export function LibraryPanel() {
                       type="button"
                       draggable
                       onDragStart={(e) => handleDragStart(e, def.type)}
-                      onClick={() => addComponent(def.type, 260, 220)}
-                      className="group flex items-center justify-between rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-left text-xs text-slate-800 transition-colors hover:border-sky-300 hover:bg-sky-50/60 active:bg-sky-100/60"
+                      onClick={() => handleClickAdd(def.type)}
+                      className="group flex items-center justify-between rounded-md border border-slate-200 bg-slate-50/70 px-2.5 py-2.5 text-left text-xs text-slate-800 transition-colors hover:border-sky-300 hover:bg-sky-50/60 active:bg-sky-100/60 lg:py-2 dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:border-sky-500/70 dark:hover:bg-sky-950/50 dark:active:bg-sky-900/50"
                     >
                       <span className="truncate font-medium">{t(def.nameKey)}</span>
                       <span
                         className={`ml-2 shrink-0 font-mono text-[11px] font-semibold ${
-                          isPneumatic ? 'text-sky-700' : 'text-amber-700'
+                          isPneumatic
+                            ? 'text-sky-700 dark:text-sky-400'
+                            : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         {def.labelPrefix}

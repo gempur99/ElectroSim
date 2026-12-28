@@ -1,5 +1,5 @@
 import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getComponentDef } from '../../library/registry';
 import { ComponentSymbol } from '../../library/symbols/ComponentSymbol';
@@ -20,6 +20,8 @@ import { useEditorStore } from '../store';
 
 interface CircuitCanvasProps {
   svgRef: React.RefObject<SVGSVGElement | null>;
+  isDark?: boolean;
+  getViewportCenterRef?: React.MutableRefObject<(() => Point2D) | null>;
 }
 
 interface WireDraft {
@@ -41,7 +43,7 @@ interface BoxSelectState {
   current: Point2D;
 }
 
-export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
+export function CircuitCanvas({ svgRef, isDark = false, getViewportCenterRef }: CircuitCanvasProps) {
   const { t } = useTranslation();
 
   const project = useEditorStore((s) => s.project);
@@ -103,6 +105,22 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
     },
     [pan, zoom, svgRef],
   );
+
+  useEffect(() => {
+    if (!getViewportCenterRef) return;
+    getViewportCenterRef.current = () => {
+      const svg = svgRef.current;
+      if (!svg) return { x: 260, y: 220 };
+      const rect = svg.getBoundingClientRect();
+      return {
+        x: Math.round(((rect.width / 2 - pan.x) / zoom) / 20) * 20,
+        y: Math.round(((rect.height / 2 - pan.y) / zoom) / 20) * 20,
+      };
+    };
+    return () => {
+      getViewportCenterRef.current = null;
+    };
+  }, [getViewportCenterRef, pan, zoom, svgRef]);
 
   const captureSvgPointer = (pointerId: number) => {
     try {
@@ -467,7 +485,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
   const showPneumatic = layerFilter === 'all' || layerFilter === 'pneumatic';
 
   return (
-    <div className="relative flex-1 overflow-hidden bg-slate-50">
+    <div className="relative h-full w-full min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-50 transition-colors dark:bg-slate-950">
       <svg
         ref={svgRef}
         style={{ touchAction: 'none' }}
@@ -489,7 +507,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
             x={pan.x}
             y={pan.y}
           >
-            <circle cx={1} cy={1} r={0.9} fill="#cbd5e1" />
+            <circle cx={1} cy={1} r={0.9} fill={isDark ? '#334155' : '#cbd5e1'} />
           </pattern>
         </defs>
 
@@ -517,7 +535,15 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
             const isSelected = selectedWireId === wire.id;
             const isHighlighted = highlightedWireIds.includes(wire.id);
 
-            let strokeColor = wire.style?.color ?? (wire.domain === 'pneumatic' ? '#64748b' : '#475569');
+            let strokeColor =
+              wire.style?.color ??
+              (wire.domain === 'pneumatic'
+                ? isDark
+                  ? '#7dd3fc'
+                  : '#64748b'
+                : isDark
+                  ? '#94a3b8'
+                  : '#475569');
             let strokeWidth = wire.domain === 'pneumatic' ? 3 : 2;
             if (wState?.faulted) {
               strokeColor = '#dc2626';
@@ -762,7 +788,9 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                       strokeDasharray={isHighlighted ? '4 2' : undefined}
                     />
                   )}
-                  <ComponentSymbol def={def} instance={comp} runtime={runtime} />
+                  <g className="circuit-symbol-layer">
+                    <ComponentSymbol def={def} instance={comp} runtime={runtime} />
+                  </g>
                 </g>
 
                 {/* Component Label (always upright) */}
@@ -772,7 +800,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                   textAnchor="end"
                   fontSize={10.5}
                   fontWeight={600}
-                  fill="#0f172a"
+                  fill={isDark ? '#e2e8f0' : '#0f172a'}
                   fontFamily="var(--font-mono)"
                   pointerEvents="none"
                 >
@@ -816,8 +844,8 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                       width={36}
                       height={24}
                       rx={4}
-                      fill={runtime?.closed ? '#0284c7' : '#ffffff'}
-                      stroke="#cbd5e1"
+                      fill={runtime?.closed ? '#0284c7' : isDark ? '#1e293b' : '#ffffff'}
+                      stroke={isDark ? '#475569' : '#cbd5e1'}
                       strokeWidth={1.2}
                     />
                     <text
@@ -826,7 +854,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                       textAnchor="middle"
                       fontSize={9}
                       fontWeight={700}
-                      fill={runtime?.closed ? '#ffffff' : '#334155'}
+                      fill={runtime?.closed ? '#ffffff' : isDark ? '#e2e8f0' : '#334155'}
                       fontFamily="var(--font-mono)"
                     >
                       {isSwitchMomentary ? 'PUSH' : runtime?.closed ? 'ON' : 'OFF'}
@@ -875,8 +903,8 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                           width={36}
                           height={24}
                           rx={4}
-                          fill={badge.active ? '#0284c7' : '#ffffff'}
-                          stroke="#cbd5e1"
+                          fill={badge.active ? '#0284c7' : isDark ? '#1e293b' : '#ffffff'}
+                          stroke={isDark ? '#475569' : '#cbd5e1'}
                           strokeWidth={1.2}
                         />
                         <text
@@ -885,7 +913,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                           textAnchor="middle"
                           fontSize={9}
                           fontWeight={700}
-                          fill={badge.active ? '#ffffff' : '#334155'}
+                          fill={badge.active ? '#ffffff' : isDark ? '#e2e8f0' : '#334155'}
                           fontFamily="var(--font-mono)"
                         >
                           {badge.momentary ? 'PUSH' : badge.active ? 'ON' : 'OFF'}
@@ -930,10 +958,22 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                                 : (pRuntime?.pressureBar ?? 0) > 1
                                   ? '#0284c7'
                                   : port.domain === 'pneumatic'
-                                    ? '#e0f2fe'
-                                    : '#ffffff'
+                                    ? isDark
+                                      ? '#0c4a6e'
+                                      : '#e0f2fe'
+                                    : isDark
+                                      ? '#1e293b'
+                                      : '#ffffff'
                         }
-                        stroke={port.domain === 'pneumatic' ? '#0284c7' : '#334155'}
+                        stroke={
+                          port.domain === 'pneumatic'
+                            ? isDark
+                              ? '#38bdf8'
+                              : '#0284c7'
+                            : isDark
+                              ? '#cbd5e1'
+                              : '#334155'
+                        }
                         strokeWidth={1.5}
                       />
                       <text
@@ -941,7 +981,7 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
                         y={-5}
                         fontSize={8.5}
                         fontWeight={500}
-                        fill="#475569"
+                        fill={isDark ? '#cbd5e1' : '#475569'}
                         fontFamily="var(--font-mono)"
                         pointerEvents="none"
                       >
@@ -973,31 +1013,34 @@ export function CircuitCanvas({ svgRef }: CircuitCanvasProps) {
       </svg>
 
       {/* Bottom-left compact zoom controls */}
-      <div className="absolute bottom-3 left-3 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 p-1 shadow-xs">
+      <div className="absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-0.5 rounded-md border border-slate-200 bg-white/95 p-0.5 shadow-xs transition-colors sm:gap-1 sm:p-1 dark:border-slate-700 dark:bg-slate-900/95">
         <button
           type="button"
           onClick={() => setZoom((z) => Math.max(0.35, z * 0.85))}
-          className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
+          className="rounded p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           title="Zoom Out"
+          aria-label="Zoom Out"
         >
           <ZoomOut className="h-3.5 w-3.5" />
         </button>
-        <span className="min-w-[44px] text-center font-mono text-xs tabular-nums text-slate-700">
+        <span className="min-w-[40px] text-center font-mono text-[11px] tabular-nums text-slate-700 sm:min-w-[44px] sm:text-xs dark:text-slate-200">
           {Math.round(zoom * 100)}%
         </span>
         <button
           type="button"
           onClick={() => setZoom((z) => Math.min(2.5, z * 1.15))}
-          className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
+          className="rounded p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           title="Zoom In"
+          aria-label="Zoom In"
         >
           <ZoomIn className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
           onClick={handleFitView}
-          className="rounded p-1.5 text-slate-600 hover:bg-slate-100"
+          className="rounded p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           title={t('app.zoomFit')}
+          aria-label={t('app.zoomFit')}
         >
           <Maximize2 className="h-3.5 w-3.5" />
         </button>

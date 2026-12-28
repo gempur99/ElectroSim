@@ -15,6 +15,36 @@ interface CutawayViewportProps {
 
 const DEFAULT_CAM_POS = new THREE.Vector3(2.35, 1.45, 4.65);
 const DEFAULT_TARGET = new THREE.Vector3(0, 0.05, 0);
+const CONTACTOR_CAM_POS = new THREE.Vector3(3.35, 1.32, 4.35);
+const CONTACTOR_TARGET = new THREE.Vector3(0, 0.14, 0);
+const RELAY_DPDT_CAM_POS = new THREE.Vector3(2.85, 1.55, 5.15);
+const RELAY_DPDT_TARGET = new THREE.Vector3(-0.18, 0.08, 0);
+const SOLENOID_VALVE_CAM_POS = new THREE.Vector3(-1.85, 1.52, 4.75);
+const SOLENOID_VALVE_TARGET = new THREE.Vector3(0.05, 0.02, 0);
+
+function getCameraPreset(
+  type: string,
+  aspect = 1.4,
+): { pos: THREE.Vector3; target: THREE.Vector3 } {
+  const base =
+    type === 'contactor_3p'
+      ? { pos: CONTACTOR_CAM_POS, target: CONTACTOR_TARGET }
+      : type === 'relay_dpdt'
+        ? { pos: RELAY_DPDT_CAM_POS, target: RELAY_DPDT_TARGET }
+        : type.startsWith('valve_')
+          ? { pos: SOLENOID_VALVE_CAM_POS, target: SOLENOID_VALVE_TARGET }
+          : { pos: DEFAULT_CAM_POS, target: DEFAULT_TARGET };
+
+  if (aspect >= 1.15) {
+    return base;
+  }
+  const zoomOut = Math.min(1.85, 1.15 / Math.max(0.55, aspect));
+  const offset = base.pos.clone().sub(base.target).multiplyScalar(zoomOut);
+  return {
+    pos: base.target.clone().add(offset),
+    target: base.target.clone(),
+  };
+}
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -83,12 +113,13 @@ export function CutawayViewport({
     roomEnv.dispose();
     pmrem.dispose();
 
+    const initialPreset = getCameraPreset(componentType, width / height);
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 60);
-    camera.position.copy(DEFAULT_CAM_POS);
+    camera.position.copy(initialPreset.pos);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(DEFAULT_TARGET);
+    controls.target.copy(initialPreset.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 2.0;
@@ -267,6 +298,15 @@ export function CutawayViewport({
     const nextAssembly = buildCutawayModel(componentType);
     anchor.add(nextAssembly.root);
     assemblyRef.current = nextAssembly;
+
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (camera && controls) {
+      const preset = getCameraPreset(componentType, camera.aspect);
+      camera.position.copy(preset.pos);
+      controls.target.copy(preset.target);
+      controls.update();
+    }
   }, [componentType]);
 
   // Reset camera framing when user triggers reset
@@ -275,10 +315,11 @@ export function CutawayViewport({
     const camera = cameraRef.current;
     const controls = controlsRef.current;
     if (!camera || !controls) return;
-    camera.position.copy(DEFAULT_CAM_POS);
-    controls.target.copy(DEFAULT_TARGET);
+    const preset = getCameraPreset(componentType, camera.aspect);
+    camera.position.copy(preset.pos);
+    controls.target.copy(preset.target);
     controls.update();
-  }, [resetCameraTick]);
+  }, [resetCameraTick, componentType]);
 
   return (
     <div

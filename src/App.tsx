@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Analytics } from '@vercel/analytics/react';
 import { CircuitCanvas } from './editor/canvas/CircuitCanvas';
 import { InspectorPanel } from './editor/panels/InspectorPanel';
 import { LibraryPanel } from './editor/panels/LibraryPanel';
@@ -831,6 +832,7 @@ export default function App() {
           />
         </Suspense>
       )}
+      <Analytics />
     </div>
   );
 }
